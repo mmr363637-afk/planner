@@ -15,6 +15,7 @@ import FocusTree from "../components/FocusTree";
 import HabitsCard from "../components/HabitsCard";
 import JournalCard from "../components/JournalCard";
 import NightPlanCard from "../components/NightPlanCard";
+import { StudyGroupCard } from "../components/StudyGroupCard";
 import { ExamCountdownCard, ExamTimeChip, SortableTasks, TaskRow } from "../components/shared";
 import { diffDays, formatGregorian, formatJalaliLong, formatMinutes, toFa, todayKey } from "../lib/jalali";
 import { compareExams, nextExam } from "../lib/exam";
@@ -31,6 +32,15 @@ import type { HomeCardId, StudyTask } from "../types";
 
 function topicNameOf(state: { topics: { id: string; name: string }[] }, t: StudyTask): string {
   return state.topics.find((x) => x.id === t.topicId)?.name ?? "مبحث";
+}
+
+function streakGardenStage(streak: number): { icon: string; label: string; nextAt: number | null } {
+  if (streak >= 30) return { icon: "🌸", label: "باغ پرشکوفه", nextAt: null };
+  if (streak >= 14) return { icon: "🌲", label: "درخت تنومند", nextAt: 30 };
+  if (streak >= 7) return { icon: "🌳", label: "درختچه", nextAt: 14 };
+  if (streak >= 3) return { icon: "🪴", label: "نهال", nextAt: 7 };
+  if (streak >= 1) return { icon: "🌿", label: "جوانه", nextAt: 3 };
+  return { icon: "🌱", label: "بذر آماده", nextAt: 1 };
 }
 
 function greeting(): string {
@@ -77,13 +87,17 @@ function BackupNudge() {
 }
 
 export default function HomePage() {
-  const { state, startSession, replanPlan, toast, reorderTasks, updateSettings } = useStore();
+  const { state, startSession, logManualSession, replanPlan, toast, reorderTasks, updateSettings } = useStore();
   const { go } = useNav();
   const today = todayKey();
   const [replanOpen, setReplanOpen] = useState(false);
   const [quoteOffset, setQuoteOffset] = useState(0);
   const [taskView, setTaskView] = useState<"list" | "matrix">("list");
   const [layoutOpen, setLayoutOpen] = useState(false);
+  const [quickTopicId, setQuickTopicId] = useState<string>(() => {
+    const last = [...state.sessions].reverse().find((s) => s.topicId)?.topicId;
+    return last ?? state.topics[0]?.id ?? "";
+  });
 
   const todayTasks = useMemo(
     () => state.tasks.filter((t) => t.date === today).sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || a.order - b.order),
@@ -429,7 +443,16 @@ export default function HomePage() {
       <>
         <SectionTitle>وضعیت کلی</SectionTitle>
         <div className="grid grid-cols-2 gap-3">
-          <StatTile icon="🔥" label="Streak" value={`${toFa(streak)} روز`} sub={state.settings.streakFreezes > 0 ? `❄️ ${toFa(state.settings.streakFreezes)} یخ‌زدگی` : streak > 0 ? "ادامه بده!" : "امروز شروع کن"} />
+          {(() => {
+            const garden = streakGardenStage(streak);
+            const subText =
+              state.settings.streakFreezes > 0
+                ? `${garden.label} · ❄️ ${toFa(state.settings.streakFreezes)} یخ‌زدگی`
+                : garden.nextAt != null
+                  ? `${garden.label} (${toFa(garden.nextAt - streak)} روز تا مرحله بعد)`
+                  : `${garden.label} · ادامه بده!`;
+            return <StatTile icon={`🔥 ${garden.icon}`} label="Streak و باغچه" value={`${toFa(streak)} روز`} sub={subText} />;
+          })()}
           <StatTile icon="⏱" label="مجموع مطالعه" value={formatMinutes(totalMinutes(state.sessions))} />
           <StatTile icon="✅" label="مباحث تکمیل‌شده" value={`${toFa(completedTopics(state.topics))} از ${toFa(state.topics.length)}`} />
           <StatTile icon="📈" label="تحقق برنامه هفتگی" value={`${toFa(weeklyAdherence(state.tasks, today))}٪`} sub={activePlans.length > 0 ? `${toFa(activePlans.length)} برنامه فعال` : undefined} />
@@ -444,6 +467,43 @@ export default function HomePage() {
     <div className="pb-6">
       <CramCard />
       <BirthdayBanner />
+
+      <Card className="mb-4">
+        <div className="flex items-center justify-between gap-2 mb-2">
+          <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">⚡ ثبت فوق‌سریع</div>
+          {state.topics.length > 0 && (
+            <select
+              value={quickTopicId}
+              onChange={(e) => setQuickTopicId(e.target.value)}
+              className="max-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs"
+            >
+              <option value="">مطالعه عمومی</option>
+              {state.topics.slice(0, 40).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+        <div className="grid grid-cols-4 gap-2">
+          {[15, 30, 45, 60].map((mins) => (
+            <button
+              key={mins}
+              type="button"
+              onClick={() => {
+                logManualSession(quickTopicId || null, mins);
+                toast(`✅ ${toFa(mins)} دقیقه مطالعه ثبت شد`);
+              }}
+              className="rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 py-2 text-xs font-extrabold transition-colors"
+            >
+              +{toFa(mins)} د
+            </button>
+          ))}
+        </div>
+      </Card>
+
+      <StudyGroupCard />
 
       {season && (
         <div className={cn("mb-4 rounded-2xl border p-3.5", season.banner)}>
