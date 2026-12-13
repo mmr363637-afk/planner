@@ -184,6 +184,42 @@ describe("افزودن کارت منتخب — انتقال مایندمپ و ق
 });
 
 
+describe("تکمیل خودکار کارتِ منتخبِ قبلاً واردشده (backfill مایندمپ و سؤال آماده)", () => {
+  it("کارتی که قبل از ۱.۲۸ بدون mindmaps وارد شده با بازشدن صفحهٔ فلش‌کارت‌ها همان کارت مایندمپ و سؤال آماده می‌گیرد", async () => {
+    const pack = getCuratedPacks().find((p) => p.cards.some((c) => c.m && c.q))!;
+    const src = pack.cards.find((c) => c.m && c.q)!;
+    const due = todayKey();
+    localStorage.clear();
+    localStorage.setItem(
+      "study-planner-v1",
+      JSON.stringify({
+        subjects: [{ id: "s1", name: "عفونی", color: "#0ea5e9", priority: "high", createdAt: 1 }],
+        topics: [{ id: "t1", subjectId: "s1", name: "رویکرد به بیمار عفونی", volume: 10, estimatedMinutes: 60, priority: "medium", difficulty: 2, status: "learning", createdAt: 1 }],
+        flashcards: [
+          // شبیه کارتِ واردشده قبل از ۱.۲۸: packId مال پکِ قدیمی است و mindmaps/quizKind ندارد
+          { id: "old1", topicId: "t1", front: src.f, back: src.b, ef: 2.5, intervalDays: 0, repetitions: 0, dueDate: due, lapses: 0, createdAt: 1, origin: "curated", packId: "legacy-pack-1" },
+        ],
+        settings: { onboarded: true },
+      }),
+    );
+    render(<App />);
+    fireEvent.click(screen.getAllByText("مرور")[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
+
+    await waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem("study-planner-v1")!);
+      expect(saved.flashcards.length).toBe(1); // کارتِ تکراری ساخته نمی‌شود
+      expect(saved.flashcards[0].id).toBe("old1");
+      expect(saved.flashcards[0].mindmaps).toEqual(src.m);
+      if (src.k) expect(saved.flashcards[0].quizKind).toBe(src.k);
+      expect(saved.cardQuestions?.length).toBe(1);
+      expect(saved.cardQuestions[0].cardId).toBe("old1");
+      expect(saved.cardQuestions[0].options).toEqual(src.q!.o);
+      expect(saved.cardQuestions[0].correctIndex).toBe(src.q!.c);
+    });
+  }, 60000);
+});
+
 describe("گزینه‌های چهارگزینه‌ایِ ازپیش‌ساخته در دادهٔ مجموعه", () => {
   it("تقریباً همهٔ کارت‌های mcq چهار گزینهٔ معتبر دارند و پاسخ درست همان جواب کارت است", () => {
     const packs = getCuratedPacks();

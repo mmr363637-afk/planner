@@ -1,6 +1,6 @@
 import SourceCitation from "./SourceCitation";
 // ===== فلش‌کارت‌ها: مرور مبحث‌محور + جلسه‌ی SM-2 + پک‌های منتخب =====
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLookups, useStore } from "../store";
 import { Button, Card, Chip, ConfirmDialog, EmptyState, Modal, PlusIcon, Segmented, Toggle, TrashIcon, inputClass } from "./ui";
 import { classifyCards } from "../lib/sm2";
@@ -148,7 +148,7 @@ function packsHaveDeck(decks: Deck[], pack: CuratedPack): boolean {
 }
 
 export default function FlashcardsView({ initialTopicId, initialMode }: { initialTopicId?: string; initialMode?: SessionMode }) {
-  const { state } = useStore();
+  const { state, backfillCuratedLinks } = useStore();
   const today = todayKey();
   const [setup, setSetup] = useState<null | { deckKey?: string; deckTitle?: string; initial?: Partial<SessionConfig> }>(null);
   const startSession = (deckKey: string | undefined, deckTitle: string | undefined, config: SessionConfig) =>
@@ -206,6 +206,15 @@ export default function FlashcardsView({ initialTopicId, initialMode }: { initia
       if (timer) clearTimeout(timer);
     };
   }, [curatedReady, bankRetryTick]);
+  // 🗺 تکمیل خودکار لینک‌های کارت‌های منتخبِ قبلاً واردشده (مایندمپ/قالب/سؤال آماده): کارتِ واردشده
+  // قبل از ۱.۲۸ این فیلدها را ندارد و در مودالِ ایمپورت هم «اضافه‌شده» و غیرقابل انتخاب است؛ با لودشدن
+  // پک‌ها یک‌بار روی همان کارت‌ها patch می‌زنیم (idempotent، فقط این بار در هر ورودی به صفحه).
+  const backfilledRef = useRef(false);
+  useEffect(() => {
+    if (!curatedReady || backfilledRef.current) return;
+    backfilledRef.current = true;
+    backfillCuratedLinks();
+  }, [curatedReady, backfillCuratedLinks]);
   const decks = useMemo(
     () => buildDecks(state.flashcards, state.topics, today),
     [state.flashcards, state.topics, today, curatedReady],
@@ -701,7 +710,7 @@ function DeckDetail({ deck, onClose }: { deck: Deck; onClose: () => void }) {
     }
     let n = 0;
     for (const [packId, indices] of byPack) n += importCuratedCards(packId, indices);
-    if (n > 0) toast(`${toFa(n)} کارت منتخب به کارت‌های تو اضافه شد`, "⭐");
+    if (n > 0) toast(`${toFa(n)} کارت منتخب اضافه/تکمیل شد`, "⭐");
     else toast("کارت جدیدی اضافه نشد (تکراری)", "🃏");
     setChecked(new Set());
   };
