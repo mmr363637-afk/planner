@@ -58,8 +58,8 @@ android {
         applicationId "ir.mahdimr.planner"
         minSdkVersion 24
         targetSdkVersion 36
-        versionCode 12803
-        versionName "1.28.3"
+        versionCode 12900
+        versionName "1.29.0"
 
         // The name for the application
         resValue "string", "appName", twaManifest.name

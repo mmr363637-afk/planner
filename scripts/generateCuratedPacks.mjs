@@ -645,6 +645,59 @@ function collectMindmaps() {
     if (!/\.json$/i.test(e.name)) continue;
     let manifest;
     try { manifest = JSON.parse(e.data.toString("utf8")); } catch { continue; }
+    if (String(manifest?.schema ?? "") === "planner-pneumonia-mindmaps/1" && Array.isArray(manifest.maps)) {
+      // ست جداگانهٔ پنومونی: شش PNG مستقل فصل ۱۳۱ با عنوان/زیرعنوان فارسی در مانیفست
+      const chapter = typeof manifest.coverage?.chapter === "number" ? manifest.coverage.chapter : null;
+      const lessonTitle = String(manifest.coverage?.lesson ?? "");
+      for (const mp of manifest.maps) {
+        const fileBase = basename(String(mp.file ?? ""));
+        if (!fileBase) continue;
+        const key = fileBase.toLowerCase();
+        if (maps.has(key)) continue;
+        const subject = /^\d{3}-/.test(key) ? "infectious" : null;
+        if (!subject) continue;
+        const pageTitle = String(mp.title ?? fileBase);
+        const weights = new Map();
+        for (const t of tokenSet(pageTitle)) weights.set(t, Math.max(weights.get(t) ?? 0, 3));
+        for (const t of tokenSet(String(mp.subtitle ?? ""))) weights.set(t, Math.max(weights.get(t) ?? 0, 2));
+        for (const t of tokenSet(fileBase.replace(/[-_]+/g, " "))) weights.set(t, Math.max(weights.get(t) ?? 0, 2));
+        maps.set(key, {
+          subject, chapter, mapId: String(mp.id ?? ""), isHtml: false,
+          title: pageTitle, lessonTitle, fileBase,
+          sectionTitles: [normTitleKey(pageTitle)], weights,
+        });
+      }
+      continue;
+    }
+    if (String(manifest?.schema ?? "") === "medx-mindmap/1" && Array.isArray(manifest.sets)) {
+      // پایلوت HTML (مثل پنومونی ۱۳۱): صفحات .html خودکفا با عنوان/شرح فارسی در مانیفست medx
+      for (const set of manifest.sets) {
+        const subject = MINDMAP_SUBJECT_DIRS[String(set.subject ?? "")] ? String(set.subject) : null;
+        if (!subject) continue;
+        const lessonNum = /(\d+)/.exec(toEnDigits(String(set.lesson ?? set.key ?? "")));
+        const chapter = lessonNum ? +lessonNum[1] : null;
+        const pages = [];
+        if (set.lessonFile) pages.push({ file: set.lessonFile, title: set.title ?? "", lead: set.subtitle ?? "" });
+        for (const mp of set.maps ?? []) pages.push(mp);
+        for (const pg of pages) {
+          const fileBase = basename(String(pg.file ?? ""));
+          if (!fileBase) continue;
+          const key = fileBase.toLowerCase();
+          if (maps.has(key)) continue;
+          const pageTitle = String(pg.title ?? fileBase);
+          const weights = new Map();
+          for (const t of tokenSet(pageTitle)) weights.set(t, Math.max(weights.get(t) ?? 0, 3));
+          for (const t of tokenSet(String(pg.lead ?? ""))) weights.set(t, Math.max(weights.get(t) ?? 0, 2));
+          for (const t of tokenSet(`${set.title ?? ""} ${fileBase}`)) weights.set(t, Math.max(weights.get(t) ?? 0, 2));
+          maps.set(key, {
+            subject, chapter, mapId: String(pg.id ?? ""), isHtml: /\.html?$/i.test(fileBase),
+            title: pageTitle, lessonTitle: String(set.title ?? ""), fileBase,
+            sectionTitles: [normTitleKey(pageTitle)], weights,
+          });
+        }
+      }
+      continue;
+    }
     if (!Array.isArray(manifest?.lessons)) continue;
     for (const lesson of manifest.lessons) {
       for (const map of lesson.maps ?? []) {
@@ -692,9 +745,11 @@ function collectMindmaps() {
     else if ((m = /^chapter-(\d+)-/.exec(key))) { subject = "orthopedics"; chapter = +m[1]; }
     else if ((m = /^(\d{3})-/.exec(key))) { subject = "infectious"; chapter = +m[1]; }
     if (!subject) continue;
+    const slugWeights = new Map();
+    for (const t of tokenSet(basename(e.name).replace(/[-_]+/g, " "))) slugWeights.set(t, 2);
     maps.set(key, {
       subject, chapter, mapId: "", title: basename(e.name), lessonTitle: "",
-      fileBase: basename(e.name), sectionTitles: [], weights: new Map(),
+      fileBase: basename(e.name), sectionTitles: [], weights: slugWeights,
     });
   }
   return { maps: [...maps.values()], byBasename };
@@ -721,24 +776,66 @@ function scoreCardForMap(cardTokens, noteSectionNorm, map, df, poolSize) {
   return score;
 }
 
+// فصل‌هایی که در باندل مایندمپ ستِ اختصاصی ندارند ولی فصلِ هم‌موضوعِ مشخصی هست که بخش‌هایش
+// دقیقاً به کارت‌های این فصل مربوط است. برای این فصل‌های جایگزین شرط سخت‌گیرانه‌تر است:
+// یا تطابق دقیقِ بخش (همان +۳۰ امتیاز) یا امتیاز دست‌کم دوبرابر آستانهٔ عادی — تا تصویرِ نامربوط نچسبد.
+// ‏131 پنومونی ← ۱۵۱ عفونت‌های پنوموکوکی (بخش‌های «تظاهر بالینی: پنومونی» و «درمان پنومونی» در همان نماها)
+const CHAPTER_POOL_ALIASES = {
+  "infectious:131": ["infectious:151"],
+};
+
 function linkMindmapsForCard(card, chapterRef, mapsByChapter) {
   if (!chapterRef) return [];
-  const pool = mapsByChapter.get(`${chapterRef.subject}:${chapterRef.chapter}`) ?? [];
-  if (!pool.length) return [];
+  const ownPool = mapsByChapter.get(`${chapterRef.subject}:${chapterRef.chapter}`) ?? [];
+  // فقط وقتی فصل ستِ اختصاصی ندارد سراغ فصلِ هم‌موضوع می‌رویم؛ و فقط با شرط سخت‌گیرانه‌تر
+  const pools = ownPool.length
+    ? [{ pool: ownPool, strict: false }]
+    : (CHAPTER_POOL_ALIASES[`${chapterRef.subject}:${chapterRef.chapter}`] ?? [])
+        .map((k) => ({ pool: mapsByChapter.get(k) ?? [], strict: true }))
+        .filter((x) => x.pool.length);
+  if (!pools.length) return [];
   const noteMatch = /بخش:\s*([^|\n]+)/.exec(card.note ?? "");
   const noteSectionNorm = noteMatch ? normTitleKey(noteMatch[1]) : "";
   const cardText = [card.f, card.b, card.note ?? "", (card.h ?? []).join(" "), card.extraText ?? ""].join(" ");
   const tokens = tokenSet(cardText);
-  const df = new Map();
-  for (const m of pool) for (const t of m.weights.keys()) df.set(t, (df.get(t) ?? 0) + 1);
-  const scored = pool
-    .map((m) => ({ m, score: scoreCardForMap(tokens, noteSectionNorm, m, df, pool.length) }))
-    .filter((x) => x.score >= LINK_THRESHOLD)
-    .sort((a, b) => b.score - a.score);
-  if (!scored.length) return [];
-  const picked = [scored[0]];
-  if (scored[1] && scored[1].score >= LINK_THRESHOLD && scored[1].score >= scored[0].score * 0.8) picked.push(scored[1]);
-  return picked.map((x) => x.m);
+  const sectionHit = (m) =>
+    !!noteSectionNorm &&
+    noteSectionNorm.length >= 8 &&
+    m.sectionTitles.some((st) => st === noteSectionNorm || st.includes(noteSectionNorm) || noteSectionNorm.includes(st));
+  // هم‌پوشانیِ واژگانیِ بخشِ کارت با بخش‌های مایندمپ (برای پولِ جایگزین که عبارت‌بندیِ بخش‌ها دقیقاً یکی نیست)
+  const noteTokens = tokenSet(noteSectionNorm);
+  const sectionOverlap = (m) => {
+    let ratio = 0, shared = 0;
+    if (noteTokens.size < 2) return { ratio, shared };
+    for (const st of m.sectionTitles) {
+      const stoks = tokenSet(st);
+      if (!stoks.size) continue;
+      let s = 0;
+      for (const t of noteTokens) if (stoks.has(t)) s++;
+      const r = s / Math.min(noteTokens.size, stoks.size);
+      if (r > ratio || (r === ratio && s > shared)) { ratio = r; shared = s; }
+    }
+    return { ratio, shared };
+  };
+  const picked = [];
+  for (const { pool, strict } of pools) {
+    const threshold = strict ? LINK_THRESHOLD * 2 : LINK_THRESHOLD;
+    const df = new Map();
+    for (const m of pool) for (const t of m.weights.keys()) df.set(t, (df.get(t) ?? 0) + 1);
+    const scored = pool
+      .map((m) => {
+        const ov = sectionOverlap(m);
+        return { m, score: scoreCardForMap(tokens, noteSectionNorm, m, df, pool.length), hit: sectionHit(m), ov: ov.ratio, shared: ov.shared };
+      })
+      // در پولِ جایگزین: امتیازِ دوبرابر، یا تطابق دقیقِ بخش، یا هم‌پوشانیِ بخش با دست‌کم دو واژهٔ مشترک و امتیازِ کافی
+      .filter((x) => x.score >= threshold || (strict && x.hit && x.score >= LINK_THRESHOLD) || (strict && x.ov >= 0.6 && x.shared >= 2 && x.score >= LINK_THRESHOLD * 0.6))
+      .sort((a, b) => b.score - a.score);
+    if (!scored.length) continue;
+    picked.push(scored[0].m);
+    if (scored[1] && scored[1].score >= threshold && scored[1].score >= scored[0].score * 0.8) picked.push(scored[1].m);
+    if (picked.length >= 2) break;
+  }
+  return picked.slice(0, 2);
 }
 
 // ---------- استخراج/تبدیل تصاویر به public/mindmaps ----------
@@ -754,6 +851,11 @@ async function loadSharp() {
 
 function outputImageFor(map, srcData) {
   const dirName = MINDMAP_SUBJECT_DIRS[map.subject] ?? map.subject;
+  if (map.isHtml || /\.html?$/i.test(map.fileBase)) {
+    const stem = map.fileBase.replace(/\.html?$/i, "");
+    const outRel = `mindmaps/${dirName}/${stem}.html`;
+    return { outRel, outPath: join(ROOT, "public", outRel), ext: ".html" };
+  }
   const stem = map.fileBase.replace(/\.(png|webp|jpe?g)$/i, "");
   const useWebp = Boolean(IMAGEMAGICK || sharpMod);
   const ext = useWebp ? ".webp" : extname(map.fileBase).toLowerCase() || ".png";
@@ -775,6 +877,12 @@ async function materializeImages(maps, byBasename) {
     if (!NO_IMAGES && !FORCE_IMAGES && existsSync(outPath) && statSync(outPath).size > 0) { skipped++; continue; }
     if (NO_IMAGES) { skipped++; continue; }
     mkdirSync(dirname(outPath), { recursive: true });
+    if (ext === ".html") {
+      // صفحهٔ HTML خودکفا (پایلوت medx): عیناً کپی می‌شود و در اپ داخل iframe با همان زوم/پن نمایش داده می‌شود
+      writeFileSync(outPath, entry.data);
+      copied++;
+      continue;
+    }
     let ok = false;
     if (sharpMod) {
       try {
@@ -806,6 +914,83 @@ async function materializeImages(maps, byBasename) {
 // ---------- ساخت پک‌ها ----------
 const normCardKey = (f, b) => `${normTitleKey(f)}||${normTitleKey(b)}`;
 
+const MINDMAP_SUBJECT_OF_PACK = { "ent-goldenberg": "ent", "infectious-harrison": "infectious", "orthopedics-alamiharandi": "orthopedics" };
+// کلیدواژه‌های بخش (از نام فایل) برای امتیازِ پوشش وقتی وزن‌های مانیفست کافی نیستند
+const SECTION_KEYWORDS = {
+  classification: ["طبقهبندی", "طبقه", "تعریف"], etiology: ["اتیولوژی", "پاتوژن", "عامل"],
+  pathogenesis: ["پاتوژنز", "ایمنی", "مکانیسم"], clinical: ["تظاهرات", "بالینی", "علائم"],
+  diagnosis: ["تشخیص"], differential: ["افتراقی"], severity: ["شدت", "معیار"],
+  treatment: ["درمان", "رژیم"], complications: ["عوارض"], nonresponse: ["عدم پاسخ", "شکست درمان"],
+  empiric: ["تجربی", "رژیم"], location: ["محل درمان", "بستری", "سرپایی"], hap: ["بیمارستانی"],
+  vap: ["ونتیلاتور"], imaging: ["رادیوگرافی", "تصویربرداری"], care: ["مراقبت"], site: ["محل درمان"],
+};
+function sectionKeywordTokens(map) {
+  const slug = map.fileBase.toLowerCase();
+  const out = new Set();
+  for (const [k, words] of Object.entries(SECTION_KEYWORDS)) {
+    if (!slug.includes(k)) continue;
+    for (const w of words) for (const t of tokenSet(w)) out.add(t);
+  }
+  return out;
+}
+
+/**
+ * پوشش کامل: هیچ مایندمپی (تصویر یا صفحهٔ HTML) بی‌لینک نمی‌ماند.
+ * برای هر تصویرِ بدون لینک، بهترین کارت انتخاب می‌شود: اول کارت‌های همان فصل، وگرنه همان درس،
+ * وگرنه کل بانک — با بیشترین هم‌پوشانی واژگانی (وزن‌های مانیفست + کلیدواژهٔ بخش از نام فایل).
+ * سقف دو تصویر برای هر کارت همچنان رعایت می‌شود.
+ */
+function coveragePass(packs, packMeta, maps, srcOf) {
+  const linkedSrcs = new Set();
+  for (const p of packs) for (const c of p.cards) for (const t of c.m ?? []) linkedSrcs.add(t[0]);
+  const usable = maps.filter((m) => srcOf(m));
+  const entries = [];
+  packs.forEach((p, pi) => {
+    const meta = packMeta[pi] ?? {};
+    const subj = MINDMAP_SUBJECT_OF_PACK[p.subjectKey] ?? null;
+    for (const c of p.cards) {
+      entries.push({ card: c, subj, chapterRef: meta.chapterRef, tokens: tokenSet([c.f, c.b, (c.h ?? []).join(" ")].join(" ")) });
+    }
+  });
+  let linked = 0;
+  const sortedMaps = [...usable].sort((a, b) => `${a.subject}:${a.chapter}:${a.fileBase}`.localeCompare(`${b.subject}:${b.chapter}:${b.fileBase}`));
+  for (const m of sortedMaps) {
+    const src = srcOf(m);
+    if (linkedSrcs.has(src)) { linked++; continue; }
+    const kw = sectionKeywordTokens(m);
+    const scoreOf = (e) => {
+      let s = 0;
+      for (const t of e.tokens) { const w = m.weights.get(t); if (w) s += w; }
+      for (const t of kw) if (e.tokens.has(t)) s += 4;
+      return s;
+    };
+    const pools = [
+      entries.filter((e) => e.chapterRef && e.chapterRef.subject === m.subject && e.chapterRef.chapter === m.chapter),
+      entries.filter((e) => e.subj === m.subject),
+      entries,
+    ];
+    let placed = false;
+    for (const pool of pools) {
+      if (!pool.length) continue;
+      let best = null, bestScore = -Infinity;
+      for (const e of pool) {
+        if ((e.card.m?.length ?? 0) >= 2) continue;
+        const s = scoreOf(e);
+        if (s > bestScore) { bestScore = s; best = e; }
+      }
+      if (!best) continue;
+      const title = [m.lessonTitle, m.title].filter(Boolean).join(" — ") || m.title;
+      best.card.m = [...(best.card.m ?? []), [src, title]];
+      linkedSrcs.add(src);
+      linked++;
+      placed = true;
+      break;
+    }
+    if (!placed) console.warn(`⚠️ مایندمپ بدون کارت ماند: ${m.fileBase}`);
+  }
+  return { linked, total: usable.length };
+}
+
 async function main() {
   const { drafts, mode, sources } = collectFlashcardDrafts();
   console.log(`منبع فلش‌کارت: ${mode} — ${drafts.length} پکِ پیش‌نویس از ${sources} فایل/منبع`);
@@ -826,6 +1011,7 @@ async function main() {
   console.log(`تصاویر: تبدیل‌شده ${img.converted} · کپی PNG ${img.copied} · ردشده/موجود ${img.skipped} · نبود در زیپ ${img.missing}`);
 
   const packs = [];
+  const packMeta = [];
   const targetCount = new Map();
   const globalSeen = new Set();
   const stats = { cards: 0, dupInPack: 0, dupGlobal: 0, linked0: 0, linked1: 0, linked2: 0, kinds: { mcq: 0, cloze: 0, classic: 0 } };
@@ -894,7 +1080,17 @@ async function main() {
       topicName,
       cards,
     });
+    packMeta.push({ subjectKey, chapterRef: draft.chapterRef });
   }
+
+  // پوشش کاملِ مایندمپ‌ها: هر تصویر/صفحه‌ای دست‌کم به یک کارت وصل شود (بهترین کارتِ همان فصل/درس)
+  const coverage = coveragePass(packs, packMeta, maps, srcOf);
+  stats.linked0 = stats.linked1 = stats.linked2 = 0;
+  for (const p of packs) for (const c of p.cards) {
+    const n = c.m?.length ?? 0;
+    if (n === 0) stats.linked0++; else if (n === 1) stats.linked1++; else stats.linked2++;
+  }
+  console.log(`🧭 پوشش مایندمپ: ${coverage.linked} از ${coverage.total} تصویر/صفحه به کارت وصل شد`);
 
   pregenerateMcqOptions(packs, stats);
 
