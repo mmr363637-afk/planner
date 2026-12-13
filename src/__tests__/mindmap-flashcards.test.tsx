@@ -104,9 +104,9 @@ describe("دادهٔ تولیدشدهٔ جدید (Flashcards/) — جایگزی�
     const pneu = packs.find((p) => p.topicName.includes("پنومونی"))!;
     const linkedSrcs = pneu.cards.flatMap((c) => (c.m ?? []).map((x) => x.src));
     expect(linkedSrcs.length).toBeGreaterThanOrEqual(5);
-    // ست اختصاصی ۱۳۱ (پایلوت HTML آپلودشده) به کارت‌های پنومونی وصل است
-    expect(linkedSrcs.some((s) => s.includes("131-pneumonia--treatment-cap.html"))).toBe(true);
-    expect(linkedSrcs.every((s) => s.startsWith("mindmaps/infectious/131-"))).toBe(true);
+    // ست اختصاصی ۱۳۱ (شش نمای PNG آپلودشده) به کارت‌های پنومونی وصل است
+    expect(linkedSrcs.some((s) => s.includes("131-pneumonia-treatment.webp"))).toBe(true);
+    expect(linkedSrcs.every((s) => s.startsWith("mindmaps/infectious/131-pneumonia-") && s.endsWith(".webp"))).toBe(true);
   });
 
   it("پوشش کامل: هیچ فایل مایندمپی در public بی‌لینک نمی‌ماند", () => {

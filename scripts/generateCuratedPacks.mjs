@@ -645,6 +645,30 @@ function collectMindmaps() {
     if (!/\.json$/i.test(e.name)) continue;
     let manifest;
     try { manifest = JSON.parse(e.data.toString("utf8")); } catch { continue; }
+    if (String(manifest?.schema ?? "") === "planner-pneumonia-mindmaps/1" && Array.isArray(manifest.maps)) {
+      // ست جداگانهٔ پنومونی: شش PNG مستقل فصل ۱۳۱ با عنوان/زیرعنوان فارسی در مانیفست
+      const chapter = typeof manifest.coverage?.chapter === "number" ? manifest.coverage.chapter : null;
+      const lessonTitle = String(manifest.coverage?.lesson ?? "");
+      for (const mp of manifest.maps) {
+        const fileBase = basename(String(mp.file ?? ""));
+        if (!fileBase) continue;
+        const key = fileBase.toLowerCase();
+        if (maps.has(key)) continue;
+        const subject = /^\d{3}-/.test(key) ? "infectious" : null;
+        if (!subject) continue;
+        const pageTitle = String(mp.title ?? fileBase);
+        const weights = new Map();
+        for (const t of tokenSet(pageTitle)) weights.set(t, Math.max(weights.get(t) ?? 0, 3));
+        for (const t of tokenSet(String(mp.subtitle ?? ""))) weights.set(t, Math.max(weights.get(t) ?? 0, 2));
+        for (const t of tokenSet(fileBase.replace(/[-_]+/g, " "))) weights.set(t, Math.max(weights.get(t) ?? 0, 2));
+        maps.set(key, {
+          subject, chapter, mapId: String(mp.id ?? ""), isHtml: false,
+          title: pageTitle, lessonTitle, fileBase,
+          sectionTitles: [normTitleKey(pageTitle)], weights,
+        });
+      }
+      continue;
+    }
     if (String(manifest?.schema ?? "") === "medx-mindmap/1" && Array.isArray(manifest.sets)) {
       // پایلوت HTML (مثل پنومونی ۱۳۱): صفحات .html خودکفا با عنوان/شرح فارسی در مانیفست medx
       for (const set of manifest.sets) {
