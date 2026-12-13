@@ -1,0 +1,42 @@
+name: Download File from URL
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Direct download URL'
+        required: true
+        type: string
+      path:
+        description: 'Destination path in repository'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  download:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download file
+        run: |
+          mkdir -p "$(dirname "$FILE_PATH")"
+          curl -fL --retry 3 "$FILE_URL" -o "$FILE_PATH"
+        env:
+          FILE_URL: ${{ inputs.url }}
+          FILE_PATH: ${{ inputs.path }}
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- "$FILE_PATH"
+          git commit -m "Add downloaded file"
+          git push
+        env:
+          FILE_PATH: ${{ inputs.path }}
