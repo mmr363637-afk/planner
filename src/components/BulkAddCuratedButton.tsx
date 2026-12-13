@@ -39,7 +39,7 @@ export function BulkAddCuratedButton({
     let n = 0;
     for (const x of pending) n += importCuratedCards(x.packId, x.indices);
     toast(
-      n > 0 ? `${toFa(n)} کارت منتخب به کارت‌های تو اضافه شد` : "کارت جدیدی اضافه نشد (تکراری)",
+      n > 0 ? `${toFa(n)} کارت منتخب اضافه/تکمیل شد` : "کارت جدیدی اضافه نشد (تکراری)",
       n > 0 ? "⭐" : "🃏",
     );
     onAdded?.(n);

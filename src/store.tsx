@@ -48,7 +48,7 @@ import { descendantsOf } from "./lib/topics";
 import { ACHIEVEMENTS, MAX_STREAK_FREEZES, STREAK_FREEZE_COST, XP_DAILY_GOAL_BONUS, XP_PER_CARD, XP_PER_MASTERED, XP_PER_MINUTE, XP_PER_REVIEW, XP_PER_TASK, levelFromXp, levelTitle, xpStreakMultiplier } from "./lib/gamification";
 import { addDays, toFa as toFaNum, todayKey } from "./lib/jalali";
 import { mergeSampleData } from "./lib/sampleImport";
-import { curatedCardKey, curatedPackById, getCuratedPacks } from "./lib/curatedPacks";
+import { curatedCardKey, curatedPackById, getCuratedPacks, type CuratedCard } from "./lib/curatedPacks";
 import { planCardPackageImport, parseCardPackage, type ImportPlan } from "./lib/cardPackage";
 import { buildOfflineExplanation, cardContentHash, ensureQuestionsForCards } from "./lib/cardQuiz";
 import { revealCloze } from "./lib/cloze";
@@ -408,6 +408,8 @@ export interface StoreApi {
   reviewFlashcard: (id: string, quality: 0 | 1 | 2 | 3 | 4 | 5) => void;
   /** افزودن کارت‌های انتخابیِ یک پک منتخب به کارت‌های شخصی (کارت تکراری نادیده گرفته می‌شود) */
   importCuratedCards: (packId: string, cardIndices: number[]) => number;
+  /** تکمیل لینک‌های کارت‌های منتخبِ قبلاً واردشده (مایندمپ/قالب/سؤال آماده) — وقتی پک‌ها لود شدند؛ چندبار صدا زدنش بی‌اثر است */
+  backfillCuratedLinks: () => void;
   /** کلیدهای کارت‌های منتخبی که قبلاً به کارت‌های شخصی اضافه شده‌اند (برای پیش‌فرضِ تیک‌ها) */
   importedCuratedKeys: Set<string>;
   /** کلید همه‌ی کارت‌های شخصی برای تشخیص تکراری هنگام import (فرانتِ نرمال‌شده) */
@@ -723,6 +725,41 @@ function creditLessonStudy(
     },
   };
   return { state, minutes: mins, topicId: effectiveTopicId, topicName: effectiveTopicName };
+}
+
+/**
+ * تکمیل کارتِ منتخبِ قبلاً واردشده از روی کارتِ متناظر در پک: اگر mindmaps/quizKind/highlights
+ * ندارد پر می‌کند و اگر سؤال چهارگزینه‌ایِ آماده (q) دارد و برای این کارت هنوز ساخته نشده، همان را برمی‌گرداند.
+ * idempotent است؛ knownQuestionIds در طول یک دور پر می‌شود تا سؤال تکراری ساخته نشود.
+ */
+function curatedBackfillFor(card: Flashcard, src: CuratedCard, knownQuestionIds: Set<string>): { patched?: Flashcard; question?: CardQuestion } {
+  const upgrades: Partial<Flashcard> = {};
+  if (src.m?.length && JSON.stringify(card.mindmaps ?? []) !== JSON.stringify(src.m)) upgrades.mindmaps = src.m;
+  if (src.k && !card.quizKind) upgrades.quizKind = src.k;
+  if (src.h?.length && !card.highlights?.length) upgrades.highlights = src.h;
+  let question: CardQuestion | undefined;
+  if (src.q && src.q.o.length === 4 && src.q.o[src.q.c]) {
+    const hash = cardContentHash(card.front, card.back);
+    const qid = `q:${card.id}:${hash}:mcq`;
+    if (!knownQuestionIds.has(qid)) {
+      knownQuestionIds.add(qid);
+      question = {
+        id: qid,
+        cardId: card.id,
+        topicId: card.topicId,
+        kind: "mcq",
+        prompt: revealCloze(card.front).trim(),
+        options: [...src.q.o],
+        correctIndex: src.q.c,
+        explanation: buildOfflineExplanation(card, src.q.o[src.q.c]),
+        source: "offline",
+        cardHash: hash,
+        createdAt: Date.now(),
+        status: "ok",
+      };
+    }
+  }
+  return { patched: Object.keys(upgrades).length ? { ...card, ...upgrades } : undefined, question };
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
@@ -1909,15 +1946,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const pack = curatedPackById(packId);
         if (!pack || cardIndices.length === 0) return 0;
         const topic = s.topics.find((t) => t.sampleId === (pack.topicSampleId ?? pack.id));
-        const existing = new Set(s.flashcards.filter((c) => c.packId).map((c) => curatedCardKey(c.packId!, c.front)));
+        const existingByKey = new Map(s.flashcards.filter((c) => c.packId).map((c) => [curatedCardKey(c.packId!, c.front), c] as const));
+        // کارتِ منتخبِ واردشده با پکِ قدیمی (packId متفاوت) هم با متنِ رویش پیدا شود تا لینک‌ها رویش تکمیل شوند
+        const existingByFront = new Map(s.flashcards.filter((c) => c.packId).map((c) => [c.front.trim().toLowerCase(), c] as const));
+        const existingQuestionIds = new Set((s.cardQuestions ?? []).map((q) => q.id));
         const fronts = new Set(s.flashcards.map((c) => c.front.trim().toLowerCase()));
         const today = todayKey();
         const fresh: Flashcard[] = [];
         const freshQuestions: CardQuestion[] = [];
+        const patched: Flashcard[] = [];
+        const touchedIds = new Set<string>();
+        const processedDupIds = new Set<string>();
         for (const i of cardIndices) {
           const src = pack.cards[i];
           if (!src) continue;
-          if (existing.has(curatedCardKey(packId, src.f))) continue; // قبلاً اضافه شده
+          const dup = existingByKey.get(curatedCardKey(packId, src.f)) ?? existingByFront.get(src.f.trim().toLowerCase());
+          if (dup) {
+            // قبلاً اضافه شده (مثلاً قبل از نسخهٔ ۱.۲۸، بدون مایندمپ/قالب/گزینهٔ آماده)؛ کارتِ تازه ساخته
+            // نمی‌شود ولی لینک‌ها و سؤال آماده رویش تکمیل می‌شود تا دکمهٔ مایندمپ در جلسه ظاهر شود.
+            // کارتِ شخصیِ کاربر (بدون packId) دست نمی‌خورد.
+            if (!processedDupIds.has(dup.id)) {
+              processedDupIds.add(dup.id);
+              const { patched: p, question } = curatedBackfillFor(dup, src, existingQuestionIds);
+              if (p) { patched.push(p); touchedIds.add(dup.id); }
+              if (question) { freshQuestions.push(question); touchedIds.add(dup.id); }
+            }
+            continue;
+          }
           if (fronts.has(src.f.trim().toLowerCase())) continue; // کارتِ هم‌متنِ خودِ کاربر
           const card: Flashcard = {
             id: defaultId(),
@@ -1960,18 +2015,53 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
           fronts.add(src.f.trim().toLowerCase());
         }
-        if (fresh.length > 0 || freshQuestions.length > 0) {
+        if (fresh.length > 0 || freshQuestions.length > 0 || patched.length > 0) {
           update((cur) => {
             const questionMap = new Map((cur.cardQuestions ?? []).map((q) => [q.id, q]));
             for (const q of freshQuestions) questionMap.set(q.id, q);
+            const patchedById = new Map(patched.map((c) => [c.id, c]));
             return {
               ...cur,
-              flashcards: [...cur.flashcards, ...fresh],
+              flashcards: [...cur.flashcards.map((c) => patchedById.get(c.id) ?? c), ...fresh],
               ...(freshQuestions.length ? { cardQuestions: [...questionMap.values()] } : {}),
             };
           });
         }
-        return fresh.length;
+        return fresh.length + touchedIds.size;
+      },
+      backfillCuratedLinks() {
+        const s = stateRef.current;
+        const packs = getCuratedPacks();
+        if (!packs.length) return; // پک‌ها هنوز لود نشده‌اند؛ صدا زدنِ بعدی (بعد از لود) انجامش می‌دهد
+        const byKey = new Map<string, CuratedCard>();
+        const byFront = new Map<string, CuratedCard>();
+        for (const p of packs) for (const c of p.cards) {
+          byKey.set(curatedCardKey(p.id, c.f), c);
+          const fk = c.f.trim().toLowerCase();
+          if (!byFront.has(fk)) byFront.set(fk, c);
+        }
+        const knownQuestionIds = new Set((s.cardQuestions ?? []).map((q) => q.id));
+        const patched: Flashcard[] = [];
+        const freshQuestions: CardQuestion[] = [];
+        for (const card of s.flashcards) {
+          if (!card.packId) continue; // فقط کارت‌های منتخبِ واردشده؛ کارت شخصی دست نمی‌خورد
+          const src = byKey.get(curatedCardKey(card.packId, card.front)) ?? byFront.get(card.front.trim().toLowerCase());
+          if (!src) continue;
+          const { patched: p, question } = curatedBackfillFor(card, src, knownQuestionIds);
+          if (p) patched.push(p);
+          if (question) freshQuestions.push(question);
+        }
+        if (!patched.length && !freshQuestions.length) return;
+        update((cur) => {
+          const questionMap = new Map((cur.cardQuestions ?? []).map((q) => [q.id, q] as const));
+          for (const q of freshQuestions) questionMap.set(q.id, q);
+          const patchedById = new Map(patched.map((c) => [c.id, c]));
+          return {
+            ...cur,
+            flashcards: cur.flashcards.map((c) => patchedById.get(c.id) ?? c),
+            cardQuestions: [...questionMap.values()],
+          };
+        });
       },
       toggleCardNeedsCheck(id) {
         update((s) => ({
