@@ -721,24 +721,66 @@ function scoreCardForMap(cardTokens, noteSectionNorm, map, df, poolSize) {
   return score;
 }
 
+// فصل‌هایی که در باندل مایندمپ ستِ اختصاصی ندارند ولی فصلِ هم‌موضوعِ مشخصی هست که بخش‌هایش
+// دقیقاً به کارت‌های این فصل مربوط است. برای این فصل‌های جایگزین شرط سخت‌گیرانه‌تر است:
+// یا تطابق دقیقِ بخش (همان +۳۰ امتیاز) یا امتیاز دست‌کم دوبرابر آستانهٔ عادی — تا تصویرِ نامربوط نچسبد.
+// ‏131 پنومونی ← ۱۵۱ عفونت‌های پنوموکوکی (بخش‌های «تظاهر بالینی: پنومونی» و «درمان پنومونی» در همان نماها)
+const CHAPTER_POOL_ALIASES = {
+  "infectious:131": ["infectious:151"],
+};
+
 function linkMindmapsForCard(card, chapterRef, mapsByChapter) {
   if (!chapterRef) return [];
-  const pool = mapsByChapter.get(`${chapterRef.subject}:${chapterRef.chapter}`) ?? [];
-  if (!pool.length) return [];
+  const ownPool = mapsByChapter.get(`${chapterRef.subject}:${chapterRef.chapter}`) ?? [];
+  // فقط وقتی فصل ستِ اختصاصی ندارد سراغ فصلِ هم‌موضوع می‌رویم؛ و فقط با شرط سخت‌گیرانه‌تر
+  const pools = ownPool.length
+    ? [{ pool: ownPool, strict: false }]
+    : (CHAPTER_POOL_ALIASES[`${chapterRef.subject}:${chapterRef.chapter}`] ?? [])
+        .map((k) => ({ pool: mapsByChapter.get(k) ?? [], strict: true }))
+        .filter((x) => x.pool.length);
+  if (!pools.length) return [];
   const noteMatch = /بخش:\s*([^|\n]+)/.exec(card.note ?? "");
   const noteSectionNorm = noteMatch ? normTitleKey(noteMatch[1]) : "";
   const cardText = [card.f, card.b, card.note ?? "", (card.h ?? []).join(" "), card.extraText ?? ""].join(" ");
   const tokens = tokenSet(cardText);
-  const df = new Map();
-  for (const m of pool) for (const t of m.weights.keys()) df.set(t, (df.get(t) ?? 0) + 1);
-  const scored = pool
-    .map((m) => ({ m, score: scoreCardForMap(tokens, noteSectionNorm, m, df, pool.length) }))
-    .filter((x) => x.score >= LINK_THRESHOLD)
-    .sort((a, b) => b.score - a.score);
-  if (!scored.length) return [];
-  const picked = [scored[0]];
-  if (scored[1] && scored[1].score >= LINK_THRESHOLD && scored[1].score >= scored[0].score * 0.8) picked.push(scored[1]);
-  return picked.map((x) => x.m);
+  const sectionHit = (m) =>
+    !!noteSectionNorm &&
+    noteSectionNorm.length >= 8 &&
+    m.sectionTitles.some((st) => st === noteSectionNorm || st.includes(noteSectionNorm) || noteSectionNorm.includes(st));
+  // هم‌پوشانیِ واژگانیِ بخشِ کارت با بخش‌های مایندمپ (برای پولِ جایگزین که عبارت‌بندیِ بخش‌ها دقیقاً یکی نیست)
+  const noteTokens = tokenSet(noteSectionNorm);
+  const sectionOverlap = (m) => {
+    let ratio = 0, shared = 0;
+    if (noteTokens.size < 2) return { ratio, shared };
+    for (const st of m.sectionTitles) {
+      const stoks = tokenSet(st);
+      if (!stoks.size) continue;
+      let s = 0;
+      for (const t of noteTokens) if (stoks.has(t)) s++;
+      const r = s / Math.min(noteTokens.size, stoks.size);
+      if (r > ratio || (r === ratio && s > shared)) { ratio = r; shared = s; }
+    }
+    return { ratio, shared };
+  };
+  const picked = [];
+  for (const { pool, strict } of pools) {
+    const threshold = strict ? LINK_THRESHOLD * 2 : LINK_THRESHOLD;
+    const df = new Map();
+    for (const m of pool) for (const t of m.weights.keys()) df.set(t, (df.get(t) ?? 0) + 1);
+    const scored = pool
+      .map((m) => {
+        const ov = sectionOverlap(m);
+        return { m, score: scoreCardForMap(tokens, noteSectionNorm, m, df, pool.length), hit: sectionHit(m), ov: ov.ratio, shared: ov.shared };
+      })
+      // در پولِ جایگزین: امتیازِ دوبرابر، یا تطابق دقیقِ بخش، یا هم‌پوشانیِ بخش با دست‌کم دو واژهٔ مشترک و امتیازِ کافی
+      .filter((x) => x.score >= threshold || (strict && x.hit && x.score >= LINK_THRESHOLD) || (strict && x.ov >= 0.6 && x.shared >= 2 && x.score >= LINK_THRESHOLD * 0.6))
+      .sort((a, b) => b.score - a.score);
+    if (!scored.length) continue;
+    picked.push(scored[0].m);
+    if (scored[1] && scored[1].score >= threshold && scored[1].score >= scored[0].score * 0.8) picked.push(scored[1].m);
+    if (picked.length >= 2) break;
+  }
+  return picked.slice(0, 2);
 }
 
 // ---------- استخراج/تبدیل تصاویر به public/mindmaps ----------

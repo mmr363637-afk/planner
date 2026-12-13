@@ -98,6 +98,15 @@ describe("دادهٔ تولیدشدهٔ جدید (Flashcards/) — جایگزی�
     expect(maxShare / subjectCards).toBeLessThan(0.05);
   });
 
+  it("پنومونی (فصل ۱۳۱) از فصل هم‌موضوع ۱۵۱ لینک می‌گیرد، چون در باندل ست اختصاصی ندارد", () => {
+    const packs = getCuratedPacks();
+    const pneu = packs.find((p) => p.topicName.includes("پنومونی"))!;
+    const linkedSrcs = pneu.cards.flatMap((c) => (c.m ?? []).map((x) => x.src));
+    expect(linkedSrcs.length).toBeGreaterThanOrEqual(5);
+    // فقط کارت‌های بخش درمان به نمای درمانِ پنومونیِ فصل ۱۵۱ وصل‌اند (قاعدهٔ سخت‌گیرانهٔ فصل جایگزین)
+    expect(new Set(linkedSrcs)).toEqual(new Set(["mindmaps/infectious/151-pneumococcal-infections-treatment.webp"]));
+  });
+
   it("قالب محتوا: بیشتر کارت‌ها چهارگزینه‌ای‌اند و کارت جاخالی هم هست", () => {
     const packs = getCuratedPacks();
     const kinds = { mcq: 0, cloze: 0, none: 0 };
