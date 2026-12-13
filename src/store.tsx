@@ -48,7 +48,7 @@ import { descendantsOf } from "./lib/topics";
 import { ACHIEVEMENTS, MAX_STREAK_FREEZES, STREAK_FREEZE_COST, XP_DAILY_GOAL_BONUS, XP_PER_CARD, XP_PER_MASTERED, XP_PER_MINUTE, XP_PER_REVIEW, XP_PER_TASK, levelFromXp, levelTitle, xpStreakMultiplier } from "./lib/gamification";
 import { addDays, toFa as toFaNum, todayKey } from "./lib/jalali";
 import { mergeSampleData } from "./lib/sampleImport";
-import { curatedCardKey, curatedPackById, getCuratedPacks, type CuratedCard } from "./lib/curatedPacks";
+import { buildCuratedIndex, curatedCardKey, curatedFrontKey, curatedPackById, findCuratedCardForIndex, getCuratedPacks, type CuratedCard } from "./lib/curatedPacks";
 import { planCardPackageImport, parseCardPackage, type ImportPlan } from "./lib/cardPackage";
 import { buildOfflineExplanation, cardContentHash, ensureQuestionsForCards } from "./lib/cardQuiz";
 import { revealCloze } from "./lib/cloze";
@@ -1947,8 +1947,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!pack || cardIndices.length === 0) return 0;
         const topic = s.topics.find((t) => t.sampleId === (pack.topicSampleId ?? pack.id));
         const existingByKey = new Map(s.flashcards.filter((c) => c.packId).map((c) => [curatedCardKey(c.packId!, c.front), c] as const));
-        // کارتِ منتخبِ واردشده با پکِ قدیمی (packId متفاوت) هم با متنِ رویش پیدا شود تا لینک‌ها رویش تکمیل شوند
-        const existingByFront = new Map(s.flashcards.filter((c) => c.packId).map((c) => [c.front.trim().toLowerCase(), c] as const));
+        // کارتِ منتخبِ واردشده با پکِ قدیمی (packId متفاوت) هم با متنِ نرمالِ رویش پیدا شود تا لینک‌ها رویش تکمیل شوند
+        const existingByNormFront = new Map(s.flashcards.filter((c) => c.packId).map((c) => [curatedFrontKey(c.front), c] as const));
         const existingQuestionIds = new Set((s.cardQuestions ?? []).map((q) => q.id));
         const fronts = new Set(s.flashcards.map((c) => c.front.trim().toLowerCase()));
         const today = todayKey();
@@ -1960,7 +1960,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         for (const i of cardIndices) {
           const src = pack.cards[i];
           if (!src) continue;
-          const dup = existingByKey.get(curatedCardKey(packId, src.f)) ?? existingByFront.get(src.f.trim().toLowerCase());
+          const dup = existingByKey.get(curatedCardKey(packId, src.f)) ?? existingByNormFront.get(curatedFrontKey(src.f));
           if (dup) {
             // قبلاً اضافه شده (مثلاً قبل از نسخهٔ ۱.۲۸، بدون مایندمپ/قالب/گزینهٔ آماده)؛ کارتِ تازه ساخته
             // نمی‌شود ولی لینک‌ها و سؤال آماده رویش تکمیل می‌شود تا دکمهٔ مایندمپ در جلسه ظاهر شود.
@@ -2033,19 +2033,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const s = stateRef.current;
         const packs = getCuratedPacks();
         if (!packs.length) return; // پک‌ها هنوز لود نشده‌اند؛ صدا زدنِ بعدی (بعد از لود) انجامش می‌دهد
-        const byKey = new Map<string, CuratedCard>();
-        const byFront = new Map<string, CuratedCard>();
-        for (const p of packs) for (const c of p.cards) {
-          byKey.set(curatedCardKey(p.id, c.f), c);
-          const fk = c.f.trim().toLowerCase();
-          if (!byFront.has(fk)) byFront.set(fk, c);
-        }
+        const idx = buildCuratedIndex(packs);
         const knownQuestionIds = new Set((s.cardQuestions ?? []).map((q) => q.id));
         const patched: Flashcard[] = [];
         const freshQuestions: CardQuestion[] = [];
         for (const card of s.flashcards) {
           if (!card.packId) continue; // فقط کارت‌های منتخبِ واردشده؛ کارت شخصی دست نمی‌خورد
-          const src = byKey.get(curatedCardKey(card.packId, card.front)) ?? byFront.get(card.front.trim().toLowerCase());
+          const src = findCuratedCardForIndex(idx, card.front, card.back, card.packId);
           if (!src) continue;
           const { patched: p, question } = curatedBackfillFor(card, src, knownQuestionIds);
           if (p) patched.push(p);

@@ -2,9 +2,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../App";
-import { ensureCuratedPacks, getCuratedPacks } from "../lib/curatedPacks";
+import { ensureCuratedPacks, findCuratedCardFor, getCuratedPacks } from "../lib/curatedPacks";
 import { todayKey } from "../lib/jalali";
-import { keyAnswer, normalizeText } from "../lib/cardQuiz";
+import { cardContentHash, keyAnswer, normalizeText } from "../lib/cardQuiz";
 
 afterEach(cleanup);
 configure({ asyncUtilTimeout: 10000 });
@@ -218,6 +218,78 @@ describe("تکمیل خودکار کارتِ منتخبِ قبلاً واردش�
       expect(saved.cardQuestions[0].correctIndex).toBe(src.q!.c);
     });
   }, 60000);
+});
+
+describe("دکمهٔ مایندمپ در جلسهٔ واقعی (خودکار/چهارگزینه‌ای و کارتِ بدون فیلد ذخیره‌شده)", () => {
+  function seedRealCard(opts: { withMindmaps: boolean; variantFront?: string }) {
+    const pack = getCuratedPacks().find((p) => p.cards.some((c) => c.m && c.q))!;
+    const src = pack.cards.find((c) => c.m && c.q)!;
+    const due = todayKey();
+    const hash = cardContentHash(src.f, src.b);
+    localStorage.clear();
+    localStorage.setItem(
+      "study-planner-v1",
+      JSON.stringify({
+        subjects: [{ id: "s1", name: "عفونی", color: "#0ea5e9", priority: "high", createdAt: 1 }],
+        topics: [{ id: "t1", subjectId: "s1", name: "رویکرد به بیمار عفونی", volume: 10, estimatedMinutes: 60, priority: "medium", difficulty: 2, status: "learning", createdAt: 1 }],
+        flashcards: [
+          {
+            id: "c1", topicId: "t1", front: opts.variantFront ?? src.f, back: src.b, ef: 2.5, intervalDays: 0, repetitions: 0,
+            dueDate: due, lapses: 0, createdAt: 1, origin: "curated", packId: pack.id,
+            ...(opts.withMindmaps ? { quizKind: src.k, mindmaps: src.m } : {}),
+          },
+        ],
+        cardQuestions: opts.withMindmaps
+          ? [{ id: `q:c1:${hash}:mcq`, cardId: "c1", topicId: "t1", kind: "mcq", prompt: src.f, options: src.q!.o, correctIndex: src.q!.c, explanation: "توضیح", source: "offline", cardHash: hash, createdAt: 1, status: "ok" }]
+          : [],
+        settings: { onboarded: true },
+      }),
+    );
+    return { pack, src };
+  }
+
+  it("در حالت هوشمند (خودکار) بعد از انتخاب گزینهٔ درست دکمهٔ مایندمپ می‌آید", async () => {
+    const { src } = seedRealCard({ withMindmaps: true });
+    render(<App />);
+    fireEvent.click(screen.getAllByText("مرور")[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
+    fireEvent.click(await screen.findByRole("button", { name: /🎯 آزمون/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /هوشمند بر اساس محتوا/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /شروع ۱ کارت/ }));
+
+    // قبل از پاسخ هیچ دکمه‌ای نیست
+    expect(screen.queryByRole("button", { name: /مشاهدهٔ مایندمپ مرتبط/ })).toBeNull();
+    const correctText = src.q!.o[src.q!.c];
+    const optBtn = screen.getAllByRole("button").find((b) => b.textContent?.includes(correctText.slice(0, 24)));
+    expect(optBtn, "دکمهٔ گزینهٔ درست در جلسهٔ خودکار").toBeTruthy();
+    fireEvent.click(optBtn!);
+    expect(await screen.findByRole("button", { name: /مشاهدهٔ مایندمپ مرتبط/ })).toBeTruthy();
+  }, 60000);
+
+  it("کارتِ بدون فیلد mindmaps (متنِ کمی متفاوت از پک) هم در جلسه دکمهٔ مایندمپ می‌گیرد", async () => {
+    const { src } = seedRealCard({ withMindmaps: false });
+    // متنِ روی کارتِ کاربر با مارکر جاخالی و فاصلهٔ اضافی — تطبیق دقیقِ رشته‌ای نمی‌خورد
+    const variant = `{{${src.f}}}  `;
+    localStorage.setItem("study-planner-v1", localStorage.getItem("study-planner-v1")!.replace(src.f, variant));
+    render(<App />);
+    await openDeckSession();
+    fireEvent.click(screen.getByRole("button", { name: "نمایش پاسخ" }));
+    expect(await screen.findByRole("button", { name: /مشاهدهٔ مایندمپ مرتبط/ })).toBeTruthy();
+  }, 60000);
+});
+
+describe("resolve کارت کاربر به منبع پک (findCuratedCardFor)", () => {
+  it("مارکر جاخالی و فاصله/نشانهٔ اضافه مانع تطبیقِ متنِ روی کارت نمی‌شود", () => {
+    const packs = getCuratedPacks();
+    const src = packs.flatMap((p) => p.cards).find((c) => c.m)!;
+    expect(findCuratedCardFor(packs, `{{${src.f}}}  `, src.b)?.m).toEqual(src.m);
+    expect(findCuratedCardFor(packs, src.f, src.b)?.m).toEqual(src.m);
+  });
+
+  it("کارتِ نامربوط resolve نمی‌شود (تصویرِ اشتباه به کارت نمی‌چسبد)", () => {
+    const packs = getCuratedPacks();
+    expect(findCuratedCardFor(packs, "یک کارت کاملاً ساختگی و نامربوط دربارهٔ موضوعی دیگر؟", "پاسخی کاملاً متفاوت و بی‌ربط")).toBeUndefined();
+  });
 });
 
 describe("گزینه‌های چهارگزینه‌ایِ ازپیش‌ساخته در دادهٔ مجموعه", () => {
