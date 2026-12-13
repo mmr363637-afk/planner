@@ -50,7 +50,8 @@ import { addDays, toFa as toFaNum, todayKey } from "./lib/jalali";
 import { mergeSampleData } from "./lib/sampleImport";
 import { curatedCardKey, curatedPackById, getCuratedPacks } from "./lib/curatedPacks";
 import { planCardPackageImport, parseCardPackage, type ImportPlan } from "./lib/cardPackage";
-import { ensureQuestionsForCards } from "./lib/cardQuiz";
+import { buildOfflineExplanation, cardContentHash, ensureQuestionsForCards } from "./lib/cardQuiz";
+import { revealCloze } from "./lib/cloze";
 import { makeBankAttempt } from "./lib/examBank";
 import { MAX_KEY_POINTS, MIN_POINT_LENGTH, analysisForQuestion, pointKey } from "./lib/examAnalysis";
 import { addLessonTime, progressOf, setLessonDone, visitLesson } from "./lib/lessonLibrary";
@@ -1912,12 +1913,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const fronts = new Set(s.flashcards.map((c) => c.front.trim().toLowerCase()));
         const today = todayKey();
         const fresh: Flashcard[] = [];
+        const freshQuestions: CardQuestion[] = [];
         for (const i of cardIndices) {
           const src = pack.cards[i];
           if (!src) continue;
           if (existing.has(curatedCardKey(packId, src.f))) continue; // قبلاً اضافه شده
           if (fronts.has(src.f.trim().toLowerCase())) continue; // کارتِ هم‌متنِ خودِ کاربر
-          fresh.push({
+          const card: Flashcard = {
             id: defaultId(),
             topicId: topic?.id,
             front: src.f,
@@ -1934,10 +1936,41 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             ...(src.k ? { quizKind: src.k } : {}),
             ...(src.m?.length ? { mindmaps: src.m } : {}),
             ...(src.h?.length ? { highlights: src.h } : {}),
-          });
+          };
+          fresh.push(card);
+          // 🅰 گزینه‌های چهارگزینه‌ای از قبل ساخته شده‌اند (در دادهٔ پک)؛ همان‌جا به‌صورت
+          // سؤال ذخیره‌شده وارد «کارت‌های من» می‌شود تا جلسه بی‌درنگ چهارگزینه‌ای باشد.
+          // اگر کارت بعداً ویرایش شود، هشِ محتوا عوض می‌شود و سؤال طبق قاعده بازسازی خواهد شد.
+          if (src.q && src.q.o.length === 4 && src.q.o[src.q.c]) {
+            const hash = cardContentHash(card.front, card.back);
+            freshQuestions.push({
+              id: `q:${card.id}:${hash}:mcq`,
+              cardId: card.id,
+              topicId: topic?.id,
+              kind: "mcq",
+              prompt: revealCloze(card.front).trim(),
+              options: [...src.q.o],
+              correctIndex: src.q.c,
+              explanation: buildOfflineExplanation(card, src.q.o[src.q.c]),
+              source: "offline",
+              cardHash: hash,
+              createdAt: Date.now(),
+              status: "ok",
+            });
+          }
           fronts.add(src.f.trim().toLowerCase());
         }
-        if (fresh.length > 0) update((cur) => ({ ...cur, flashcards: [...cur.flashcards, ...fresh] }));
+        if (fresh.length > 0 || freshQuestions.length > 0) {
+          update((cur) => {
+            const questionMap = new Map((cur.cardQuestions ?? []).map((q) => [q.id, q]));
+            for (const q of freshQuestions) questionMap.set(q.id, q);
+            return {
+              ...cur,
+              flashcards: [...cur.flashcards, ...fresh],
+              ...(freshQuestions.length ? { cardQuestions: [...questionMap.values()] } : {}),
+            };
+          });
+        }
         return fresh.length;
       },
       toggleCardNeedsCheck(id) {

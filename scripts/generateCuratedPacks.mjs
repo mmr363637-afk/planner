@@ -154,6 +154,164 @@ export function classifyKind(front, back = "") {
   return "mcq";
 }
 
+
+// ---------- گزینه‌های چهارگزینه‌ایِ از پیش ساخته (همان قواعد lib/cardQuiz) ----------
+// برای هر کارتِ «mcq» سه گزینهٔ انحرافیِ هم‌موضوع از پاسخِ کارت‌های دیگر پیدا می‌شود:
+// اول همان پک/فصل، بعد همان درس، بعد بقیه — با همان فیلترهای ضدِ چندپاسخیِ اپ
+// (تشابه واژگانی، زیرمجموعه‌بودن نسبت به پاسخ درست، آمدن در صورت سؤال، اختلاف طول
+// فاحش و عددِ متفاوت). اگر سه گزینهٔ سالم پیدا نشود، کارت بدون q می‌ماند تا اپ
+// در جلسه به‌صورت کلاسیک برگردد — گزینهٔ نامعتبر هرگز ساخته نمی‌شود.
+const Q_MIN = 3, Q_MAX = 160;
+const Q_STOPWORDS = new Set([
+  "است", "هست", "هستند", "می", "شود", "شوند", "کرد", "کند", "دارد", "دارند", "باشد", "بود",
+  "برای", "در", "از", "با", "که", "این", "آن", "یک", "را", "به", "یا", "و", "هم", "ترین",
+  "بیشتر", "کمتر", "حدود", "شامل", "باعث", "میان", "روی", "زیر", "بین", "پس", "قبل", "بعد",
+  "چند", "چه", "کدام", "کجا", "چگونه", "چرا", "داروی", "بیماری", "درمان", "علامت", "نشانه",
+]);
+function normalizeQ(input) {
+  return String(input)
+    .replace(/[\u064A\u0649]/g, "ی")
+    .replace(/\u0643/g, "ک")
+    .replace(/[\u200C\u200F\u200E]/g, " ")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[«»"'`“”‘’()[\]{}،,.:;؛|/\\\-–—_]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+function keyAnswerQ(back) {
+  const text = String(back).replace(/\{\{([^{}]+)\}\}/g, "$1").replace(/\s+/g, " ").trim();
+  if (!text) return "";
+  const parts = text.split(/[؛;|\n]|\s—\s|\.\s/);
+  let key = (parts.find((x) => x.trim().length >= Q_MIN) ?? text).trim();
+  key = key
+    .replace(/^(?:پاسخ|جواب)(?:\s+(?:[۰-۹0-9]+|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده)(?![آ-ی]))?/i, "")
+    .replace(/^\s*[:：\-–]\s*/, "")
+    .trim();
+  return key.length <= Q_MAX ? key : `${key.slice(0, Q_MAX - 1).trim()}…`;
+}
+function tokensQ(text) {
+  return normalizeQ(text).split(" ").filter((w) => w.length >= 2 && !Q_STOPWORDS.has(w));
+}
+function similaritySets(a, b) {
+  const min = Math.min(a.size, b.size);
+  if (min === 0) return 0;
+  let inter = 0;
+  for (const t of a) if (b.has(t)) inter++;
+  return inter / min;
+}
+function mulberry32Q(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffleQ(items, seed) {
+  const rnd = mulberry32Q(seed >>> 0);
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+function fnvSeedQ(text) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+function pregenerateMcqOptions(packs, stats) {
+  const entries = [];
+  const packOffsets = [];
+  packs.forEach((p) => {
+    packOffsets.push(entries.length);
+    for (const c of p.cards) {
+      const text = keyAnswerQ(c.b);
+      entries.push({
+        text,
+        norm: normalizeQ(text),
+        len: text.length,
+        tokens: new Set(tokensQ(text)),
+      });
+    }
+  });
+  const byPack = new Map();
+  const bySubject = new Map();
+  entries.forEach((e, i) => {
+    const packIdx = packOffsets.findIndex((off, pi) => i >= off && (pi === packOffsets.length - 1 || i < packOffsets[pi + 1]));
+    e.packIdx = packIdx;
+    e.subjectKey = packs[packIdx].subjectKey;
+    if (!byPack.has(packIdx)) byPack.set(packIdx, []);
+    byPack.get(packIdx).push(i);
+    if (!bySubject.has(e.subjectKey)) bySubject.set(e.subjectKey, []);
+    bySubject.get(e.subjectKey).push(i);
+  });
+  const complementCache = new Map();
+  const complementOf = (subjectKey) => {
+    if (!complementCache.has(subjectKey)) {
+      complementCache.set(subjectKey, entries.map((e, i) => i).filter((i) => entries[i].subjectKey !== subjectKey));
+    }
+    return complementCache.get(subjectKey);
+  };
+
+  let attempted = 0, ready = 0;
+  packs.forEach((p, packIdx) => {
+    p.cards.forEach((c, cardIdx) => {
+      if (c.k !== "mcq") return;
+      attempted++;
+      const selfIdx = packOffsets[packIdx] + cardIdx;
+      const self = entries[selfIdx];
+      if (!self.text || self.len < Q_MIN) return;
+      const promptNorm = normalizeQ(c.f);
+      const seed = fnvSeedQ(`${p.id}:${normalizeQ(c.f)}:${normalizeQ(c.b)}:mcq`);
+      const tiers = [
+        (byPack.get(packIdx) ?? []).filter((i) => i !== selfIdx),
+        (bySubject.get(p.subjectKey) ?? []).filter((i) => entries[i].packIdx !== packIdx),
+        complementOf(p.subjectKey),
+      ];
+      const picked = [];
+      const pickedEntries = [];
+      const seenNorms = new Set([self.norm]);
+      outer: for (let t = 0; t < 3; t++) {
+        for (const ei of shuffleQ(tiers[t], (seed + t * 7919) >>> 0)) {
+          if (picked.length >= 3) break outer;
+          const cand = entries[ei];
+          if (!cand.text || cand.len < Q_MIN || cand.len > Q_MAX) continue;
+          if (!cand.norm || seenNorms.has(cand.norm)) continue;
+          if (cand.norm.includes(self.norm) || self.norm.includes(cand.norm)) continue;
+          if (promptNorm.includes(cand.norm)) continue;
+          const ratio = cand.len / Math.max(1, self.len);
+          if (ratio < 0.35 || ratio > 2.6) continue;
+          const sim = similaritySets(cand.tokens, self.tokens);
+          if (sim >= 0.75) continue;
+          if (pickedEntries.some((pe) => similaritySets(cand.tokens, pe.tokens) >= 0.8)) continue;
+          const cn = self.text.match(/\d+(?:[.,]\d+)?/);
+          const dn = cand.text.match(/\d+(?:[.,]\d+)?/);
+          if (cn && dn && cn[0] !== dn[0] && sim >= 0.4) continue;
+          picked.push(cand.text);
+          pickedEntries.push(cand);
+          seenNorms.add(cand.norm);
+        }
+      }
+      if (picked.length < 3) return;
+      const options = shuffleQ([self.text, ...picked], seed);
+      const correctIndex = options.indexOf(self.text);
+      if (correctIndex < 0) return;
+      c.q = { o: options, c: correctIndex };
+      ready++;
+    });
+  });
+  stats.mcqAttempted = attempted;
+  stats.mcqReady = ready;
+}
+
 // ---------- کاتالوگ مباحث (sampleData.ts) ----------
 const sampleSrc = readFileSync(join(ROOT, "src", "lib", "sampleData.ts"), "utf8");
 const catalog = new Map(); // subjectKey -> {name, topics:[{id,name}]}
@@ -738,6 +896,8 @@ async function main() {
     });
   }
 
+  pregenerateMcqOptions(packs, stats);
+
   const ids = packs.map((p) => p.id);
   if (new Set(ids).size !== ids.length) throw new Error("id تکراری بین پک‌ها!");
 
@@ -759,7 +919,7 @@ async function main() {
   let out = `// ===== GENERATED FILE — دستی ویرایش نکنید =====
 // این فایل با «npm run gen:curated» از پوشه‌ی Flashcards/ ساخته می‌شود.
 // منبع: ${mode} + مایندمپ‌های پوشه‌ی mindmaps/
-// ${packs.length} پک · ${stats.cards} کارت · ${stats.linked1 + stats.linked2} کارت دارای مایندمپ مرتبط
+// ${packs.length} پک · ${stats.cards} کارت · ${stats.linked1 + stats.linked2} کارت دارای مایندمپ مرتبط · ${stats.mcqReady ?? 0} سؤال چهارگزینه‌ای آماده
 // قالب هر کارت: {f,b,k?:"mcq"|"cloze",m?:[src,title][],h?:highlights[]}
 
 export interface GeneratedCard {
@@ -773,6 +933,8 @@ export interface GeneratedCard {
   m?: [string, string][];
   /** عبارت‌های کلیدیِ مشخص‌شده در منبع (برای هایلایت) */
   h?: string[];
+  /** گزینه‌های چهارگزینه‌ایِ ازپیش‌ساخته: o = هر ۴ گزینه، c = شاخص پاسخ درست */
+  q?: { o: string[]; c: number };
 }
 
 export interface GeneratedPack {
@@ -796,6 +958,7 @@ export const GENERATED_PACKS: GeneratedPack[] = [
       if (c.k) out += `, k: ${esc(c.k)}`;
       if (c.m) out += `, m: ${JSON.stringify(c.m)}`;
       if (c.h) out += `, h: ${JSON.stringify(c.h)}`;
+      if (c.q) out += `, q: ${JSON.stringify(c.q)}`;
       out += ` },\n`;
     }
     out += `    ],\n  },\n`;
@@ -806,6 +969,7 @@ export const GENERATED_PACKS: GeneratedPack[] = [
   const mapped = packs.filter((p) => p.topicSampleId).length;
   console.log(`\n✅ ${packs.length} پک · ${stats.cards} کارت (${mapped} پک وصل‌شده به مبحث، ${packs.length - mapped} مستقل)`);
   console.log(`🎯 قالب‌ها: چهارگزینه‌ای ${stats.kinds.mcq} · جاخالی ${stats.kinds.cloze} · کلاسیک ${stats.kinds.classic ?? 0}`);
+  console.log(`🅰 گزینه‌های چهارگزینه‌ای آماده: ${stats.mcqReady} از ${stats.mcqAttempted} کارت چهارگزینه‌ای`);
   console.log(`🔗 مایندمپ: بدون تصویر ${stats.linked0} · یک تصویر ${stats.linked1} · دو تصویر ${stats.linked2}`);
   console.log(`🧹 تکراری حذف‌شده: درون‌پک ${stats.dupInPack} · سراسری ${stats.dupGlobal}`);
   const standalone = packs.filter((p) => !p.topicSampleId);

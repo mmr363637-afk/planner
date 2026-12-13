@@ -4,6 +4,7 @@ import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "
 import App from "../App";
 import { ensureCuratedPacks, getCuratedPacks } from "../lib/curatedPacks";
 import { todayKey } from "../lib/jalali";
+import { keyAnswer, normalizeText } from "../lib/cardQuiz";
 
 afterEach(cleanup);
 configure({ asyncUtilTimeout: 10000 });
@@ -179,6 +180,70 @@ describe("افزودن کارت منتخب — انتقال مایندمپ و ق
     expect(saved.flashcards[0].mindmaps?.length).toBeGreaterThan(0);
     expect(saved.flashcards[0].mindmaps[0].src).toBe(linkedCard.m![0].src);
     if (linkedCard.k) expect(saved.flashcards[0].quizKind).toBe(linkedCard.k);
+  }, 60000);
+});
+
+
+describe("گزینه‌های چهارگزینه‌ایِ ازپیش‌ساخته در دادهٔ مجموعه", () => {
+  it("تقریباً همهٔ کارت‌های mcq چهار گزینهٔ معتبر دارند و پاسخ درست همان جواب کارت است", () => {
+    const packs = getCuratedPacks();
+    let mcq = 0, withQ = 0;
+    for (const p of packs) {
+      for (const c of p.cards) {
+        if (c.k === "mcq") mcq++;
+        else expect(c.q, `q فقط روی کارت mcq: ${c.f.slice(0, 40)}`).toBeUndefined();
+        if (!c.q) continue;
+        withQ++;
+        expect(c.q.o.length).toBe(4);
+        expect(c.q.c).toBeGreaterThanOrEqual(0);
+        expect(c.q.c).toBeLessThan(4);
+        const norms = c.q.o.map((o) => normalizeText(o));
+        expect(new Set(norms).size).toBe(4);
+        expect(norms.every(Boolean)).toBe(true);
+        expect(norms[c.q.c]).toBe(normalizeText(keyAnswer(c.b)));
+        // هیچ گزینهٔ دیگری نباید پاسخ درست را در خود داشته باشد (چندپاسخی)
+        norms.forEach((n, i) => {
+          if (i !== c.q!.c) expect(n.includes(norms[c.q!.c]) || norms[c.q!.c].includes(n)).toBe(false);
+        });
+      }
+    }
+    expect(mcq).toBeGreaterThan(3000);
+    expect(withQ / mcq).toBeGreaterThan(0.9);
+  });
+});
+
+describe("افزودن کارت منتخب ← سؤال چهارگزینه‌ای آماده هم ذخیره می‌شود", () => {
+  it("کارت افزوده‌شده CardQuestion چهارگزینه‌ای با همان گزینه‌های پک دارد", async () => {
+    localStorage.clear();
+    render(<App />);
+    fireEvent.click(await screen.findByText("بعدی"));
+    fireEvent.click(screen.getByText("بعدی"));
+    fireEvent.click(screen.getByText("🚀 بساز و شروع کن"));
+    fireEvent.click(screen.getByText("فعلاً خودم می‌گردم"));
+    fireEvent.click(screen.getAllByText("مرور")[0]);
+    fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
+    await screen.findByText("⭐ بانک فلش‌کارت‌های منتخب");
+
+    const pack = getCuratedPacks().find((p) => p.cards.some((c) => c.q))!;
+    const qCard = pack.cards.find((c) => c.q)!;
+    const groupButton = screen.getByRole("button", { name: new RegExp(`⭐ ${escapeRe(pack.subjectName)}`) });
+    fireEvent.click(groupButton);
+    const deckEl = screen.getByText(pack.topicName).closest("[data-deck]") as HTMLElement;
+    fireEvent.click(within(deckEl).getByRole("button", { name: "افزودن از منتخب‌ها" }));
+
+    fireEvent.click(screen.getAllByRole("button", { name: new RegExp(escapeRe(qCard.f)) })[0]);
+    fireEvent.click(screen.getByRole("button", { name: /افزودن ۱ کارت انتخابی به کارت‌های من/ }));
+
+    const saved = JSON.parse(localStorage.getItem("study-planner-v1")!);
+    expect(saved.flashcards.length).toBe(1);
+    expect(saved.cardQuestions?.length).toBe(1);
+    const q = saved.cardQuestions[0];
+    expect(q.kind).toBe("mcq");
+    expect(q.cardId).toBe(saved.flashcards[0].id);
+    expect(q.prompt).toBe(qCard.f);
+    expect(q.options).toEqual(qCard.q!.o);
+    expect(q.correctIndex).toBe(qCard.q!.c);
+    expect(q.options.length).toBe(4);
   }, 60000);
 });
 

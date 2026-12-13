@@ -26,6 +26,8 @@ export interface CuratedCard {
   m?: MindmapRef[];
   /** عبارت‌های کلیدی مشخص‌شده در منبع (هایلایت) */
   h?: string[];
+  /** گزینه‌های چهارگزینه‌ایِ ازپیش‌ساخته در زمان تولید داده (o = هر ۴ گزینه، c = شاخص پاسخ درست) */
+  q?: { o: string[]; c: number };
 }
 
 export interface CuratedPack {
@@ -65,6 +67,7 @@ export function ensureCuratedPacks(): Promise<CuratedPack[]> {
           ...(c.k ? { k: c.k } : {}),
           ...(c.m?.length ? { m: c.m.map(([src, title]) => ({ src, title })) } : {}),
           ...(c.h?.length ? { h: c.h } : {}),
+          ...(c.q && c.q.o?.length === 4 ? { q: c.q } : {}),
         })),
       }));
       return cache;
