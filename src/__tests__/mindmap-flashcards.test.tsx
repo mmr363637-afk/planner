@@ -2,6 +2,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import App from "../App";
+import { readdirSync } from "node:fs";
 import { ensureCuratedPacks, findCuratedCardFor, getCuratedPacks } from "../lib/curatedPacks";
 import { todayKey } from "../lib/jalali";
 import { cardContentHash, keyAnswer, normalizeText } from "../lib/cardQuiz";
@@ -83,7 +84,7 @@ describe("دادهٔ تولیدشدهٔ جدید (Flashcards/) — جایگزی�
         expect(["ent-goldenberg", "infectious-harrison", "orthopedics-alamiharandi"]).toContain(p.subjectKey);
         for (const img of c.m) {
           expect(img.src.startsWith("mindmaps/")).toBe(true);
-          expect(img.src.endsWith(".webp")).toBe(true);
+          expect(img.src.endsWith(".webp") || img.src.endsWith(".html")).toBe(true);
           expect(img.title.length).toBeGreaterThan(2);
         }
         // هر تصویر نباید به همهٔ کارت‌ها چسبیده باشد (توزیع واقعی اتصال)
@@ -98,13 +99,27 @@ describe("دادهٔ تولیدشدهٔ جدید (Flashcards/) — جایگزی�
     expect(maxShare / subjectCards).toBeLessThan(0.05);
   });
 
-  it("پنومونی (فصل ۱۳۱) از فصل هم‌موضوع ۱۵۱ لینک می‌گیرد، چون در باندل ست اختصاصی ندارد", () => {
+  it("پنومونی (فصل ۱۳۱) ست اختصاصی پایلوت دارد و کارت‌هایش به همان صفحات وصل‌اند", () => {
     const packs = getCuratedPacks();
     const pneu = packs.find((p) => p.topicName.includes("پنومونی"))!;
     const linkedSrcs = pneu.cards.flatMap((c) => (c.m ?? []).map((x) => x.src));
     expect(linkedSrcs.length).toBeGreaterThanOrEqual(5);
-    // فقط کارت‌های بخش درمان به نمای درمانِ پنومونیِ فصل ۱۵۱ وصل‌اند (قاعدهٔ سخت‌گیرانهٔ فصل جایگزین)
-    expect(new Set(linkedSrcs)).toEqual(new Set(["mindmaps/infectious/151-pneumococcal-infections-treatment.webp"]));
+    // ست اختصاصی ۱۳۱ (پایلوت HTML آپلودشده) به کارت‌های پنومونی وصل است
+    expect(linkedSrcs.some((s) => s.includes("131-pneumonia--treatment-cap.html"))).toBe(true);
+    expect(linkedSrcs.every((s) => s.startsWith("mindmaps/infectious/131-"))).toBe(true);
+  });
+
+  it("پوشش کامل: هیچ فایل مایندمپی در public بی‌لینک نمی‌ماند", () => {
+    const packs = getCuratedPacks();
+    const linked = new Set(packs.flatMap((p) => p.cards.flatMap((c) => (c.m ?? []).map((x) => x.src))));
+    const unlinked: string[] = [];
+    for (const dir of ["ent", "infectious", "orthopedics"]) {
+      for (const f of readdirSync(`public/mindmaps/${dir}`)) {
+        if (!/\.(webp|html|png|jpe?g)$/i.test(f)) continue;
+        if (!linked.has(`mindmaps/${dir}/${f}`)) unlinked.push(`${dir}/${f}`);
+      }
+    }
+    expect(unlinked).toEqual([]);
   });
 
   it("قالب محتوا: بیشتر کارت‌ها چهارگزینه‌ای‌اند و کارت جاخالی هم هست", () => {
@@ -284,6 +299,32 @@ describe("دکمهٔ مایندمپ در جلسهٔ واقعی (خودکار/چ�
     await openDeckSession();
     fireEvent.click(screen.getByRole("button", { name: "نمایش پاسخ" }));
     expect(await screen.findByRole("button", { name: /مشاهدهٔ مایندمپ مرتبط/ })).toBeTruthy();
+  }, 60000);
+});
+
+describe("نمایش مایندمپ HTML پایلوت (iframe) در جلسه", () => {
+  it("مایندمپ HTML در iframe باز می‌شود و تصویر blob لود نمی‌کند", async () => {
+    localStorage.clear();
+    const due = todayKey();
+    localStorage.setItem(
+      "study-planner-v1",
+      JSON.stringify({
+        subjects: [{ id: "s1", name: "عفونی", color: "#0ea5e9", priority: "high", createdAt: 1 }],
+        topics: [{ id: "t1", subjectId: "s1", name: "پنومونی", volume: 10, estimatedMinutes: 60, priority: "medium", difficulty: 2, status: "learning", createdAt: 1 }],
+        flashcards: [
+          { id: "c1", topicId: "t1", front: "رژیم تجربی CAP بستری غیر ICU چیست؟", back: "بتالاکتام + ماکرولید", ef: 2.5, intervalDays: 0, repetitions: 0, dueDate: due, lapses: 0, createdAt: 1, origin: "curated", mindmaps: [{ src: "mindmaps/infectious/131-pneumonia--treatment-cap.html", title: "پنومونی — درمان پنومونی جامعه‌کسب‌شده" }] },
+        ],
+        settings: { onboarded: true },
+      }),
+    );
+    render(<App />);
+    await openDeckSession();
+    fireEvent.click(screen.getByRole("button", { name: "نمایش پاسخ" }));
+    fireEvent.click(await screen.findByRole("button", { name: /مشاهدهٔ مایندمپ مرتبط/ }));
+    const frame = await screen.findByTitle(/درمان پنومونی/);
+    expect(frame.getAttribute("src")).toContain("131-pneumonia--treatment-cap.html");
+    // برای HTML هیچ fetch تصویری (blob) انجام نمی‌شود؛ iframe خودش لود می‌کند
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("131-pneumonia"))).toBe(false);
   }, 60000);
 });
 

@@ -17,6 +17,8 @@ import type { MindmapRef } from "../types";
  * قواعد (نیازمندی‌های محصول):
  *  • تصویر فقط وقتی کاربر دکمه را می‌زند لود می‌شود (این کامپوننت تا قبل از بازشدن
  *    در درخت نیست) — با fetch ‏+ ‏blob و cache ‏no-store.
+ *  • صفحات HTML پایلوت (medx، مثل پنومونی) به‌جای blob داخل iframe لود می‌شوند —
+ *    باز هم فقط هنگام بازشدن و با همان ژست‌های زوم/پنِ والد (iframe‏‏ pointer-events ندارد).
  *  • با بستن نمایشگر، تغییر تصویر یا رفتن به کارت بعد (unmount شدن توسط جلسه)،
  *    ObjectURL فوراً revoke می‌شود تا حافظهٔ موقت آزاد شود؛ کش دائمی بین کارت‌ها نداریم.
  *  • زوم دو انگشتی (پینچ) + جابه‌جایی آزاد با یک انگشت، زوم با چرخ موس و دابل‌تپ،
@@ -77,7 +79,7 @@ interface Pt {
 }
 
 /** سطح تصویرِ قابل زوم/پن — مختصات لمس نسبت به مرکز کانتینر نگه داشته می‌شوند */
-export function ZoomableImage({ url, alt }: { url: string; alt: string }) {
+export function ZoomableImage({ url, htmlUrl, alt }: { url?: string; htmlUrl?: string; alt: string }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointersRef = useRef(new Map<number, Pt>());
   const gestureRef = useRef<GestureStart | null>(null);
@@ -143,7 +145,11 @@ export function ZoomableImage({ url, alt }: { url: string; alt: string }) {
         className="absolute inset-0 flex items-center justify-center"
         style={{ transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`, transformOrigin: "center center" }}
       >
-        <img src={url} alt={alt} draggable={false} className="max-h-full max-w-full object-contain pointer-events-none" />
+        {htmlUrl ? (
+          <iframe src={htmlUrl} title={alt} sandbox="allow-scripts" className="pointer-events-none h-full w-full border-0 bg-white" />
+        ) : (
+          <img src={url ?? ""} alt={alt} draggable={false} className="max-h-full max-w-full object-contain pointer-events-none" />
+        )}
       </div>
       <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-1.5" dir="ltr">
         <button
@@ -180,7 +186,8 @@ export default function MindmapViewer({ images, onClose }: { images: MindmapRef[
   const [index, setIndex] = useState(0);
   const current = images[Math.min(index, images.length - 1)];
   const [reloadNonce, setReloadNonce] = useState(0);
-  const { url, state } = useLazyBlobImage(current?.src ?? null, reloadNonce);
+  const isHtml = !!current && /\.html?$/i.test(current.src);
+  const { url, state } = useLazyBlobImage(isHtml ? null : (current?.src ?? null), reloadNonce);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -223,7 +230,11 @@ export default function MindmapViewer({ images, onClose }: { images: MindmapRef[
             </button>
           </div>
         )}
-        {url && state === "ready" && <ZoomableImage key={`${current.src}`} url={url} alt={current.title} />}
+        {isHtml ? (
+          <ZoomableImage key={`${current.src}`} htmlUrl={mindmapUrl(current.src)} alt={current.title} />
+        ) : url && state === "ready" ? (
+          <ZoomableImage key={`${current.src}`} url={url} alt={current.title} />
+        ) : null}
       </div>
 
       {images.length > 1 && (
