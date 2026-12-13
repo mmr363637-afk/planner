@@ -140,6 +140,14 @@ export interface FlashcardSourceQuestion {
   topicTitle?: string;
 }
 
+/** ارجاع به یک تصویر مایندمپ/فلوچارت مرتبط با کارت — فایل فقط با درخواست کاربر لود می‌شود */
+export interface MindmapRef {
+  /** مسیر فایل تحت public/ (مثلاً mindmaps/ent/ent-01-anatomy-classification.webp) */
+  src: string;
+  /** عنوان نمایشی (نام درس — نام نما) */
+  title: string;
+}
+
 export interface Flashcard {
   evidence?: SourceEvidence;
   id: string;
@@ -170,6 +178,18 @@ export interface Flashcard {
   noteUpdatedAt?: number;
   /** عبارت‌هایی که کاربر در متن کارت هایلایت کرده (متنِ دقیق، برای نمایش) */
   highlights?: string[];
+  /**
+   * 🎯 قالب پیشنهادی نمایش بر اساس محتوا: سوال‌های مستقیم «mcq» (چهارگزینه‌ای)،
+   * جمله‌های خبری «cloze» (جای خالی)، بقیه «classic» (سوال‌محور).
+   * از پک منتخب می‌آید؛ برای کارت کاربر، lib/cardQuiz ‏preferredKind از روی متن می‌سازد.
+   */
+  quizKind?: "mcq" | "cloze" | "classic";
+  /**
+   * 🗺 مایندمپ/فلوچارت‌های مرتبطِ دقیقِ همین کارت (اتصال موضوعی در زمان تولید داده).
+   * تصویرها در نمایش عادی لود نمی‌شوند؛ بعد از نمایش پاسخ با دکمه باز می‌شوند و
+   * با رفتن به کارت بعد از کش موقت آزاد می‌شوند (components/MindmapViewer).
+   */
+  mindmaps?: MindmapRef[];
   /** علامت شخصی «باید دوباره مرور شود» — مستقل از پرچم «بررسی سوال» */
   bookmark?: boolean;
   bookmarkedAt?: number;
@@ -239,7 +259,7 @@ export interface FlashSessionResult {
   id: string;
   startedAt: number;
   endedAt: number;
-  mode: "classic" | "timed" | "mcq" | "cloze" | "mixed";
+  mode: "classic" | "timed" | "mcq" | "cloze" | "mixed" | "auto";
   deckTitle?: string;
   total: number;
   answered: number;

@@ -19,16 +19,22 @@ beforeAll(async () => {
  */
 function mediumPack(): CuratedPack {
   const packs = getCuratedPacks();
-  const pack = packs.find(
-    (p) =>
-      p.topicSampleId != null &&
-      p.cards.length > 10 &&
-      p.cards.length <= 25 &&
-      packs.filter((x) => x.topicSampleId === p.topicSampleId).length === 1,
-  );
+  // اول بازهٔ ایده‌آلِ تست (۱۱ تا ۲۵ کارت)؛ مجموعهٔ جدید فصل‌های بزرگ‌تری دارد،
+  // پس اگر نبود کوچک‌ترین پکِ تک‌مبحثیِ بالای ۱۰ کارت انتخاب می‌شود.
+  const singles = packs
+    .filter(
+      (p) =>
+        p.topicSampleId != null &&
+        p.cards.length > 10 &&
+        packs.filter((x) => x.topicSampleId === p.topicSampleId).length === 1,
+    )
+    .sort((a, b) => a.cards.length - b.cards.length);
+  const pack = singles.find((p) => p.cards.length <= 25) ?? singles[0];
   if (!pack) throw new Error("پک متوسطِ تک‌مبحثی برای تست پیدا نشد");
   return pack;
 }
+
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** مبحثِ کاربر که به همان پک بانک وصل است، با یک مرور سررسیدشده و بدون کارت شخصی */
 function seedTopicWithDueReview(pack: CuratedPack, flashcards: unknown[] = []) {
@@ -139,7 +145,7 @@ describe("بانک منتخب‌ها ← افزودن یک‌جای همه", () 
     fireEvent.click(screen.getAllByText("مرور")[0]);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
     await screen.findByText("⭐ بانک فلش‌کارت‌های منتخب");
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(`⭐ ${subjectName}`) }));
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(`⭐ ${escapeRe(subjectName)}`) }));
   }
 
   it("دکمهٔ «افزودن همه» در کارت بانک، همهٔ کارت‌های مبحث را با یک تپ اضافه می‌کند", async () => {

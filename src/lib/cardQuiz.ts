@@ -260,6 +260,28 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const INTERROGATIVE_RE = /^(کدامین|کدام|چگونه|چرا|کجا|چقدر|چطور|چه(?=\s|$)|کی(?=\s|$)|چند(?=\s|$)|آیا|به چه|در چه|از چه|با چه)/;
+const IMPERATIVE_RE = /(نام ببرید|نام ببر(?=\s|[.…؟?]|$)|توضیح دهید|توضیح بده|مقایسه کنید|مقایسه کن(?=\s|[.…؟?]|$)|شرح دهید|شرح بده|خلاصه کنید|خلاصه کن(?=\s|[.…؟?]|$)|توصیف کنید|توصیف کن(?=\s|[.…؟?]|$)|بنویسید|ذکر کنید|بیان کنید|مشخص کنید|را شرح|را توضیح)/;
+
+/**
+ * 🎯 قالب پیشنهادی نمایشِ هر کارت بر اساس محتوایش:
+ *  • سؤال مستقیم/فرمانی (…؟ یا شروع پرسشی/«نام ببرید») ← چهارگزینه‌ای (mcq)
+ *  • جملهٔ خبری یا عنوان (بی‌سؤال) ← جای خالی (cloze)
+ *  • سؤال با پاسخ بلند/فهرستی ← کلاسیک (سؤال‌محور؛ برگرداندن و خودارزیابی)
+ * کارت‌های منتخب قالب را از زمان تولید داده روی quizKind دارند؛ برای بقیه از روی متن ساخته می‌شود.
+ * همین قاعده در scripts/generateCuratedPacks.mjs ‏classifyKind تکرار شده است.
+ */
+export function preferredKind(card: Pick<Flashcard, "front" | "back" | "quizKind">): "mcq" | "cloze" | "classic" {
+  if (card.quizKind) return card.quizKind;
+  const f = card.front.trim();
+  if (hasCloze(f)) return "cloze";
+  const isQuestion = /[؟?]\s*$/.test(f) || INTERROGATIVE_RE.test(f) || IMPERATIVE_RE.test(f);
+  if (!isQuestion) return "cloze";
+  const firstSegment = revealCloze(card.back).split(/[؛;\n]/)[0].trim();
+  if (revealCloze(card.back).length > 320 || firstSegment.length > 160) return "classic";
+  return "mcq";
+}
+
 /**
  * ساخت سؤال از یک کارت.
  * kind = mcq → صورت سؤال، پشت کارت به‌عنوان پاسخ درست.
@@ -454,7 +476,7 @@ export function pickSessionCards(cards: Flashcard[], opts: SessionPickOptions): 
   return list.slice(0, count);
 }
 
-export type SessionMode = "classic" | "mcq" | "cloze" | "timed" | "mixed";
+export type SessionMode = "classic" | "mcq" | "cloze" | "timed" | "mixed" | "auto";
 
 export interface QuizItem {
   card: Flashcard;
@@ -481,6 +503,18 @@ export function buildQuizQueue(
       // آزمون زمان‌دار پیش‌فرض چهارگزینه‌ای است اگر سؤال موجود باشد؛ وگرنه کلاسیک
       const q = mode === "timed" ? byCard.get(`${card.id}:mcq`) : undefined;
       if (q && questionIsValid(q, card)) return { card, mode: "mcq" as const, question: q };
+      return { card, mode: "classic" as const };
+    }
+    if (mode === "auto") {
+      // 🎯 هوشمند: قالب هر کارت از محتوایش می‌آید (سوال مستقیم ← mcq، خبری ← cloze، بلند ← کلاسیک)
+      const pref: "mcq" | "cloze" | "classic" = opts.kind ?? preferredKind(card);
+      if (pref === "classic") return { card, mode: "classic" as const };
+      const q = byCard.get(`${card.id}:${pref}`);
+      if (q && questionIsValid(q, card)) return { card, mode: pref, question: q };
+      const otherKind: "mcq" | "cloze" = pref === "mcq" ? "cloze" : "mcq";
+      const q2 = byCard.get(`${card.id}:${otherKind}`);
+      if (q2 && questionIsValid(q2, card)) return { card, mode: otherKind, question: q2 };
+      fallback += 1;
       return { card, mode: "classic" as const };
     }
     const pickMode = mode === "mixed" ? order[i % order.length] : (opts.kind ?? order[0]);

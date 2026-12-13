@@ -69,7 +69,7 @@ export default function SessionSetup({
   const dueCount = useMemo(() => scoped.filter((c) => c.dueDate <= today).length, [scoped, today]);
   const bookmarkedCount = useMemo(() => scoped.filter((c) => c.bookmark).length, [scoped]);
 
-  const [mode, setMode] = useState<SessionMode>(initial?.mode ?? "classic");
+  const [mode, setMode] = useState<SessionMode>(initial?.mode ?? "auto");
   const [count, setCount] = useState<number>(initial?.count ?? 0);
   const [onlyDue, setOnlyDue] = useState<boolean>(initial?.onlyDue ?? dueCount > 0);
   const [order, setOrder] = useState<SessionConfig["order"]>(initial?.order ?? "due");
@@ -124,7 +124,7 @@ export default function SessionSetup({
     const usesQuestions = mode !== "classic";
     if (usesQuestions) {
       const kind = mode === "cloze" ? "cloze" : "mcq";
-      if (mode === "mixed") {
+      if (mode === "mixed" || mode === "auto") {
         prepareCardQuestions(ids, "mcq");
         prepareCardQuestions(ids, "cloze");
       } else {
