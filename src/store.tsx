@@ -1930,6 +1930,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             createdAt: Date.now(),
             origin: "curated",
             packId,
+            // 🎯 قالب پیشنهادی محتوا + 🗺 مایندمپ‌های مرتبط دقیق همین کارت از پک منتخب می‌آیند
+            ...(src.k ? { quizKind: src.k } : {}),
+            ...(src.m?.length ? { mindmaps: src.m } : {}),
+            ...(src.h?.length ? { highlights: src.h } : {}),
           });
           fronts.add(src.f.trim().toLowerCase());
         }

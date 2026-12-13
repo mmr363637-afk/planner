@@ -12,6 +12,7 @@ import {
   questionIsValid,
   formatClock,
   pickSessionCards,
+  preferredKind,
   qualityForMcq,
   scoreSession,
   type AnswerRecord,
@@ -21,6 +22,7 @@ import {
 } from "../lib/cardQuiz";
 import { deckCuratedPacks, curatedPendingCount, deckScopedCards } from "../lib/deckScope";
 import { BulkAddCuratedButton } from "./BulkAddCuratedButton";
+import { MindmapOpenButton } from "./MindmapViewer";
 import { SpeechController, defaultSpeechOptions } from "../lib/tts";
 import { cn } from "../utils/cn";
 import type { TextAnnotation } from "../types";
@@ -44,6 +46,7 @@ export interface SessionConfig {
 }
 
 export const SESSION_MODES: { id: SessionMode; label: string; icon: string; desc: string }[] = [
+  { id: "auto", label: "هوشمند بر اساس محتوا", icon: "🎯", desc: "سؤال مستقیم چهارگزینه‌ای، جملهٔ خبری جاخالی و کارت‌های بلند کلاسیک می‌شود." },
   { id: "classic", label: "مرور کلاسیک", icon: "🃏", desc: "کارت را می‌بینی، برمی‌گردانی و خودت ارزیابی می‌کنی." },
   { id: "mcq", label: "چهارگزینه‌ای", icon: "🅰️", desc: "همان کارت به سؤال چهارگزینه‌ای تبدیل می‌شود؛ پاسخنامهٔ کوتاه هم دارد." },
   { id: "cloze", label: "جاخالی", icon: "✏️", desc: "یک اصطلاح کلیدی پنهان می‌شود و از بین چهار گزینه انتخاب می‌کنی." },
@@ -191,7 +194,7 @@ export default function FlashcardSession({
     if (config.mode === "classic") return;
     const missing = queue.items.filter((item) => !item.question).map((item) => item.card.id);
     if (missing.length === 0) return;
-    if (config.mode === "mixed") {
+    if (config.mode === "mixed" || config.mode === "auto") {
       prepareCardQuestions(missing, "mcq");
       prepareCardQuestions(missing, "cloze");
     } else {
@@ -211,6 +214,16 @@ export default function FlashcardSession({
     () =>
       queue.items.map((item, i) => {
         if (config.mode === "classic" || item.question) return item;
+        if (config.mode === "auto") {
+          // 🎯 قالب را محتوای کارت تعیین می‌کند؛ بلندها کلاسیک می‌مانند
+          const pref = preferredKind(item.card);
+          if (pref === "classic") return { card: item.card, mode: "classic" as const };
+          const other = pref === "mcq" ? "cloze" : "mcq";
+          const q = (state.cardQuestions ?? []).find((candidate) => candidate.cardId === item.card.id && candidate.kind === pref);
+          if (q && questionIsValid(q, item.card)) return { card: item.card, mode: pref, question: q };
+          const q2 = (state.cardQuestions ?? []).find((candidate) => candidate.cardId === item.card.id && candidate.kind === other);
+          return q2 && questionIsValid(q2, item.card) ? { card: item.card, mode: other, question: q2 } : item;
+        }
         const want = config.mode === "mixed" ? (i % 2 === 1 ? "cloze" : "mcq") : config.mode === "cloze" ? "cloze" : "mcq";
         const q = (state.cardQuestions ?? []).find((candidate) => candidate.cardId === item.card.id && candidate.kind === want);
         return q && questionIsValid(q, item.card) ? { card: item.card, mode: want, question: q } : item;
@@ -692,6 +705,13 @@ export default function FlashcardSession({
       )}
 
       <SourceCitation evidence={card.evidence} />
+
+      {/* 🗺 مایندمپ/فلوچارت مرتبط — فقط بعد از نمایش پاسخ؛ تصویر فقط با درخواست کاربر لود می‌شود */}
+      {(item.mode === "classic" ? revealed : !!answer) && (card.mindmaps?.length ?? 0) > 0 && (
+        <div className="mt-3">
+          <MindmapOpenButton key={card.id} images={card.mindmaps ?? []} />
+        </div>
+      )}
 
       {/* ابزارهای شخصی‌سازی — مستقل از محتوای اصلی کارت */}
       <div className="flex flex-wrap items-center gap-1.5 mt-3">

@@ -34,7 +34,7 @@ async function goToCardsTab() {
 /** پک موردنظر را از بانک باز می‌کند: گروه درس → دکمه‌ی «افزودن از منتخب‌ها» */
 function openPackInBank(packId: string): CuratedPack {
   const pack = getCuratedPacks().find((p) => p.id === packId)!;
-  const groupButton = screen.getByRole("button", { name: new RegExp(`⭐ ${pack.subjectName}`) });
+  const groupButton = screen.getByRole("button", { name: new RegExp(`⭐ ${escapeRe(pack.subjectName)}`) });
   fireEvent.click(groupButton); // باز کردن گروه درس (accordion)
   const deckEl = screen.getByText(pack.topicName).closest("[data-deck]") as HTMLElement;
   fireEvent.click(within(deckEl).getByRole("button", { name: "افزودن از منتخب‌ها" }));
