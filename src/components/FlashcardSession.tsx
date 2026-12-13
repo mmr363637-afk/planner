@@ -23,9 +23,10 @@ import {
 import { deckCuratedPacks, curatedPendingCount, deckScopedCards } from "../lib/deckScope";
 import { BulkAddCuratedButton } from "./BulkAddCuratedButton";
 import { MindmapOpenButton } from "./MindmapViewer";
+import { buildCuratedIndex, ensureCuratedPacks, findCuratedCardForIndex } from "../lib/curatedPacks";
 import { SpeechController, defaultSpeechOptions } from "../lib/tts";
 import { cn } from "../utils/cn";
-import type { TextAnnotation } from "../types";
+import type { MindmapRef, TextAnnotation } from "../types";
 
 export interface SessionConfig {
   mode: SessionMode;
@@ -124,6 +125,7 @@ export default function FlashcardSession({
     toggleCardNeedsCheck,
     updateCardAnnotations,
     prepareCardQuestions,
+    backfillCuratedLinks,
     completeReview,
     completeTask,
     toast,
@@ -138,6 +140,8 @@ export default function FlashcardSession({
   const [index, setIndex] = useState(0);
   const [flipped, setFlipped] = useState<Record<string, boolean>>({});
   const [answers, setAnswers] = useState<Record<string, AnswerRecord>>({});
+  /** مایندمپ‌های resolveشده از پک‌ها برای کارت‌هایی که فیلد mindmaps ذخیره‌شده ندارند */
+  const [resolvedMindmaps, setResolvedMindmaps] = useState<Record<string, MindmapRef[]>>({});
   const [finished, setFinished] = useState(false);
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
@@ -230,6 +234,33 @@ export default function FlashcardSession({
       }),
     [queue, state.cardQuestions, config.mode],
   );
+
+  // 🗺 مایندمپِ کارتِ بدون فیلد ذخیره‌شده (ایمپورت قبل از ۱.۲۸ یا ویرایش متن کارت) در خودِ جلسه از
+  // پک‌ها resolve می‌شود تا دکمهٔ مایندمپ دقیقاً روی کارتِ مرتبط بیاید؛ هم‌زمان backfill هم ذخیره‌اش می‌کند.
+  useEffect(() => {
+    let cancelled = false;
+    ensureCuratedPacks()
+      .then((packs) => {
+        if (cancelled) return;
+        const idx = buildCuratedIndex(packs);
+        const map: Record<string, MindmapRef[]> = {};
+        for (const it of items) {
+          const c = it.card;
+          if (c.mindmaps?.length) continue;
+          const src = findCuratedCardForIndex(idx, c.front, c.back, c.packId);
+          if (src?.m?.length) map[c.id] = src.m;
+        }
+        if (Object.keys(map).length) setResolvedMindmaps(map);
+        backfillCuratedLinks();
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+    // فقط ابتدای جلسه؛ صفِ جلسه در طول آن ثابت است
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const total = items.length;
 
   /** شروع دوبارهٔ جلسه — با اختیار «همهٔ کارت‌ها» یا کارت‌های تازه‌اضافه‌شده */
@@ -458,6 +489,7 @@ export default function FlashcardSession({
 
   const item: QuizItem = items[Math.min(index, total - 1)];
   const card = item.card;
+  const sessionMindmaps = card.mindmaps?.length ? card.mindmaps : resolvedMindmaps[card.id];
   const topic = card.topicId ? topicById.get(card.topicId) : undefined;
   const subject = topic ? subjectOfTopic(topic.id) : undefined;
   const key = answerKey(item);
@@ -707,9 +739,15 @@ export default function FlashcardSession({
       <SourceCitation evidence={card.evidence} />
 
       {/* 🗺 مایندمپ/فلوچارت مرتبط — فقط بعد از نمایش پاسخ؛ تصویر فقط با درخواست کاربر لود می‌شود */}
-      {(item.mode === "classic" ? revealed : !!answer) && (card.mindmaps?.length ?? 0) > 0 && (
+      {(item.mode === "classic" ? revealed : !!answer) && !!sessionMindmaps?.length && (
         <div className="mt-3">
-          <MindmapOpenButton key={card.id} images={card.mindmaps ?? []} />
+          <MindmapOpenButton key={card.id} images={sessionMindmaps ?? []} />
+        </div>
+      )}
+      {/* آموزشِ درجا: نبودِ دکمه روی بیشتر کارت‌ها عمدی است، نه خرابی */}
+      {(item.mode === "classic" ? revealed : !!answer) && !sessionMindmaps?.length && (
+        <div className="mt-3 text-[11px] leading-relaxed text-slate-400">
+          🗺 برای این کارت مایندمپِ دقیقاً مرتبطی در بانک نیست — دکمهٔ «مشاهدهٔ مایندمپ مرتبط» فقط روی کارت‌هایی می‌آید که تصویر مرتبطِ مشخص دارند (بیشترشان گوش‌وحلق‌وبینی، عفونی و ارتوپدیِ بانک منتخب‌اند).
         </div>
       )}
 

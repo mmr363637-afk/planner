@@ -170,6 +170,7 @@ export default function FlashcardsView({ initialTopicId, initialMode }: { initia
   const groups = classifyCards(state.flashcards, today);
   const dueCount = groups.overdue.length + groups.due.length;
   const needsCheckCount = state.flashcards.filter((c) => c.needsCheck).length;
+  const mindmapCount = state.flashcards.filter((c) => c.mindmaps?.length).length;
   // بانک منتخب‌ها حجیم است و تنبل لود می‌شود؛ تا آماده شدن، کارت‌های شخصی بی‌درنگ دیده می‌شوند
   const [curatedReady, setCuratedReady] = useState(() => curatedPacksReady());
   // اگر لود چانک بانک شکست بخورد (اینترنت ضعیف/کش قدیمی)، تا چند بار خودکار تلاش مجدد می‌کنیم؛
@@ -351,6 +352,15 @@ export default function FlashcardsView({ initialTopicId, initialMode }: { initia
           >
             تلاش دوباره
           </button>
+        </div>
+      )}
+      {curatedReady && state.flashcards.length > 0 && (
+        <div className="mb-3 rounded-xl border border-teal-200 bg-teal-50 dark:bg-teal-900/20 dark:border-teal-800 px-3 py-2 text-[11px] leading-relaxed text-teal-800 dark:text-teal-200">
+          {mindmapCount > 0 ? (
+            <>🗺 <b>{toFa(mindmapCount)} کارت</b> از کارت‌های تو مایندمپِ مرتبط دارد؛ در جلسهٔ فلش‌کارت، بعد از نمایش پاسخِ هر کارت، دکمهٔ «مشاهدهٔ مایندمپ مرتبط» زیر پاسخ می‌آید.</>
+          ) : (
+            <>🗺 مایندمپ‌ها داخل <b>جلسهٔ فلش‌کارت</b> دیده می‌شوند: بعد از نمایش پاسخِ کارت، دکمهٔ «مشاهدهٔ مایندمپ مرتبط» زیر پاسخ ظاهر می‌شود. فعلاً هیچ‌کدام از کارت‌های تو لینک مایندمپ ندارند — از «بانک فلش‌کارت‌های منتخب» یک پکِ گوش‌وحلق‌وبینی، عفونی یا ارتوپدی اضافه کن (کنار کارت‌های پک که تصویر مرتبط دارند، نشان 🗺 می‌بینی).</>
+          )}
         </div>
       )}
       {tab === "decks" ? (
@@ -853,6 +863,7 @@ function DeckDetail({ deck, onClose }: { deck: Deck; onClose: () => void }) {
                           <span className="block text-sm text-slate-800 dark:text-slate-100">{revealCloze(pc.f)}</span>
                           <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">{revealCloze(pc.b)}</span>
                           {isAdded && <span className="block text-[10px] text-emerald-600 dark:text-emerald-400 mt-1">به کارت‌های تو اضافه شده</span>}
+                          {pc.m?.length ? <span className="block text-[10px] font-bold text-teal-600 dark:text-teal-400 mt-1">🗺 مایندمپ مرتبط دارد</span> : null}
                         </span>
                       </button>
                     );

@@ -12,6 +12,8 @@
 // از getterهای همگام استفاده می‌کند. روی سرعت باز شدن اولیه‌ی اپ اثری ندارد.
 
 import type { MindmapRef } from "../types";
+import { normalizeText } from "./cardQuiz";
+import { revealCloze } from "./cloze";
 
 export type CuratedCardKind = "mcq" | "cloze";
 
@@ -104,4 +106,86 @@ export function curatedPackById(id: string): CuratedPack | undefined {
 /** کلید یکتا برای تشخیص «این کارت منتخب قبلاً اضافه شده» — مستقل از id کارت */
 export function curatedCardKey(packId: string, front: string): string {
   return `${packId}::${front.trim()}`;
+}
+
+/** کلید نرمالِ متنِ روی کارت برای تطبیق با پک (مارکر جاخالی، فاصله و نشانه‌ها حذف می‌شوند) */
+export function curatedFrontKey(front: string): string {
+  return normalizeText(revealCloze(front));
+}
+
+function frontTokenSet(front: string): Set<string> {
+  return new Set(curatedFrontKey(front).split(" ").filter((t) => t.length >= 3));
+}
+
+export interface CuratedIndex {
+  byPackFront: Map<string, CuratedCard>;
+  byPackFrontKey: Map<string, CuratedCard>;
+  byFrontKey: Map<string, CuratedCard>;
+  byBackKey: Map<string, CuratedCard[]>;
+}
+
+/** ایندکسِ جست‌وجوی کارتِ متناظر در پک‌ها — یک‌بار ساخته می‌شود و برای همهٔ کارت‌های کاربر استفاده می‌شود */
+export function buildCuratedIndex(packs: CuratedPack[]): CuratedIndex {
+  const byPackFront = new Map<string, CuratedCard>();
+  const byPackFrontKey = new Map<string, CuratedCard>();
+  const byFrontKey = new Map<string, CuratedCard>();
+  const byBackKey = new Map<string, CuratedCard[]>();
+  for (const p of packs) {
+    for (const c of p.cards) {
+      byPackFront.set(curatedCardKey(p.id, c.f), c);
+      const pk = `${p.id}::${curatedFrontKey(c.f)}`;
+      if (!byPackFrontKey.has(pk)) byPackFrontKey.set(pk, c);
+      const fk = curatedFrontKey(c.f);
+      if (fk && !byFrontKey.has(fk)) byFrontKey.set(fk, c);
+      const bk = normalizeText(revealCloze(c.b));
+      if (bk) {
+        const arr = byBackKey.get(bk);
+        if (arr) arr.push(c);
+        else byBackKey.set(bk, [c]);
+      }
+    }
+  }
+  return { byPackFront, byPackFrontKey, byFrontKey, byBackKey };
+}
+
+/**
+ * یافتن کارتِ متناظر در پک‌های منتخب برای یک کارتِ کاربر (برای مایندمپ/قالب/گزینه‌ها).
+ * ترتیبِ دقت: کلید دقیق (packId+front) ← متنِ نرمالِ روی کارت ← پاسخِ نرمالِ دقیقاً برابر
+ * همراه با هم‌پوشانیِ دست‌کم نصفِ واژه‌های متنِ روی کارت. تطبیقِ حدسیِ ضعیف انجام نمی‌شود
+ * تا تصویرِ نامربوط به کارت نچسبد (کارت‌های پک‌های قدیمی که متن‌شان بازنویسی شده، resolve نمی‌شوند).
+ */
+export function findCuratedCardForIndex(idx: CuratedIndex, front: string, back: string, packId?: string): CuratedCard | undefined {
+  if (packId) {
+    const exact = idx.byPackFront.get(curatedCardKey(packId, front));
+    if (exact) return exact;
+  }
+  const key = curatedFrontKey(front);
+  if (key) {
+    if (packId) {
+      const samePack = idx.byPackFrontKey.get(`${packId}::${key}`);
+      if (samePack) return samePack;
+    }
+    const hit = idx.byFrontKey.get(key);
+    if (hit) return hit;
+  }
+  const backKey = normalizeText(revealCloze(back));
+  const toks = frontTokenSet(front);
+  if (backKey && toks.size >= 3) {
+    const candidates = idx.byBackKey.get(backKey) ?? [];
+    let best: { card: CuratedCard; score: number } | undefined;
+    for (const c of candidates) {
+      const ct = frontTokenSet(c.f);
+      let inter = 0;
+      for (const t of toks) if (ct.has(t)) inter++;
+      const score = inter / Math.max(toks.size, ct.size, 1);
+      if (score >= 0.5 && (!best || score > best.score)) best = { card: c, score };
+    }
+    if (best) return best.card;
+  }
+  return undefined;
+}
+
+/** نسخهٔ تک‌کارتیِ findCuratedCardForIndex (ایندکس را همان لحظه می‌سازد) */
+export function findCuratedCardFor(packs: CuratedPack[], front: string, back: string, packId?: string): CuratedCard | undefined {
+  return findCuratedCardForIndex(buildCuratedIndex(packs), front, back, packId);
 }
