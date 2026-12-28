@@ -61,9 +61,37 @@ jobs:
         shell: bash
         run: |
           cd desktop
-          npm install --no-audit --no-fund
-          npx electron-builder --win portable nsis --publish never
+          ls -la build/ || true
+          file build/icon.ico || true
+          npm install --no-audit --no-fund 2>&1 | tee ../exe-install.log
+          set +e
+          npx electron-builder --win portable nsis --publish never 2>&1 | tee ../exe-build.log
+          STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$STATUS" -ne 0 ]; then
+            echo "## ❌ خطای electron-builder" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -inE "error|failed|exception|cannot|unable|invalid" ../exe-build.log | tail -30 >> "$GITHUB_STEP_SUMMARY" || true
+            tail -50 ../exe-build.log >> "$GITHUB_STEP_SUMMARY" || true
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            # خطوط خطا به‌صورت annotation هم منتشر می‌شوند تا از API هم قابل خواندن باشند
+            grep -inE "⨯|error|failed|exception" ../exe-build.log | tail -8 | while IFS= read -r line; do
+              clean=$(printf '%s' "$line" | tr '\n' ' ' | sed 's/%/%25/g; s/\r//g')
+              echo "::error title=electron-builder::$clean"
+            done || true
+            exit 1
+          fi
           ls -lh dist
+
+      - name: آپلود لاگ ساخت EXE (فقط هنگام خطا)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: exe-build-log
+          path: |
+            exe-build.log
+            exe-install.log
+          if-no-files-found: ignore
 
       - name: آماده‌سازیِ فایلِ خروجی
         shell: bash
