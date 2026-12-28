@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
+import { LoginLockModal, useLoginBlocked } from "./LoginGate";
 import { Button, Card, Chip, EmptyState, Modal, SectionTitle, Segmented, inputClass } from "./ui";
 import {
   clearHubCaches,
@@ -306,7 +307,7 @@ function sourceChip(source: "network" | "cache" | "none" | undefined) {
 
 // ─────────────────────────────── پنجرهٔ اصلی ───────────────────────────────
 
-export default function ContentHub({ open, onClose, initialTab = "sketches" }: { open: boolean; onClose: () => void; initialTab?: HubSection }) {
+function ContentHubInner({ open, onClose, initialTab = "sketches" }: { open: boolean; onClose: () => void; initialTab?: HubSection }) {
   const { state, setLessonCompleted } = useStore();
   const [tab, setTab] = useState<HubSection>(initialTab);
   const [sketchLoad, setSketchLoad] = useState<SketchLoad | null>(null);
@@ -781,4 +782,22 @@ function LabsTab({
       </div>
     </section>
   );
+}
+
+/** اسکچ‌نوت و آزمایشگاه محتوای آماده‌ی اپ‌اند و نیازمند حساب تلفنی */
+export default function ContentHub(props: { open: boolean; onClose: () => void; initialTab?: HubSection }) {
+  const blocked = useLoginBlocked();
+  if (props.open && blocked) {
+    const isLabs = props.initialTab === "labs";
+    return (
+      <LoginLockModal
+        open
+        onClose={props.onClose}
+        feature={isLabs ? "آزمایشگاه" : "اسکچ‌نوت"}
+        icon={isLabs ? "🧪" : "🎨"}
+        hint="اسکچ‌نوت‌ها و آزمایشگاه‌های تعاملیِ آماده‌ی اپ با حساب تلفنی باز می‌شوند. کارت‌ها و برنامه‌ریزیِ خودت همچنان بدون ورود آزادند."
+      />
+    );
+  }
+  return <ContentHubInner {...props} />;
 }

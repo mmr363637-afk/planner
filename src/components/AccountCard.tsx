@@ -24,6 +24,7 @@ import {
   isPremiumActive,
   redeemDiscountCode,
   reportDailyStudy,
+  reportTopicStudy,
   signOutPlanner,
   subscribeAccount,
   updateMyDisplayName,
@@ -138,6 +139,7 @@ export default function AccountCard() {
     toast("پشتیبان ابری روی حساب ذخیره شد", "☁️");
     // آمار مطالعه برای رتبه‌بندی (بی‌سروصدا؛ سرور فقط مقدار بزرگ‌تر را نگه می‌دارد)
     void reportDailyStudy(sb, state.sessions).catch(() => undefined);
+    void reportTopicStudy(sb, state.sessions).catch(() => undefined);
   }
 
   async function handleSaveName() {

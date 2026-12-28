@@ -4,6 +4,7 @@ import { useLookups, useStore } from "../store";
 import { useNav } from "../nav";
 import { Button, Card, Chip, EmptyState, Modal, Segmented } from "../components/ui";
 import MistakesView from "../components/MistakesView";
+import { useRequireLogin } from "../components/LoginGate";
 import { RatingPicker } from "../components/shared";
 // ⚡ فلش‌کارت‌ها (هزار خط) و ابزارهای صوتی/خودکار فقط با ورود به تب‌شان لود می‌شوند
 const FlashcardsView = lazy(() => import("../components/Flashcards"));
@@ -76,6 +77,7 @@ export default function ReviewsPage() {
   const [tab, setTab] = useState<"reviews" | "cards" | "mistakes">(reviewSub ?? "reviews");
   const [podcastOpen, setPodcastOpen] = useState(false);
   const [audioOpen, setAudioOpen] = useState(false);
+  const requireLogin = useRequireLogin();
   const [autoCardOpen, setAutoCardOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
@@ -83,10 +85,11 @@ export default function ReviewsPage() {
   const { open: openTarget } = useNav();
   useEffect(() => {
     if (!openTarget) return;
-    if (openTarget === "audio") setAudioOpen(true);
-    else if (openTarget === "podcast") setPodcastOpen(true);
-    else if (openTarget === "autocard" || openTarget === "qbank") setAutoCardOpen(true);
+    if (openTarget === "audio") { if (requireLogin("استودیوی صوتی")) setAudioOpen(true); }
+    else if (openTarget === "podcast") { if (requireLogin("پادکست مرور")) setPodcastOpen(true); }
+    else if (openTarget === "autocard" || openTarget === "qbank") { if (requireLogin("بانک سؤال")) setAutoCardOpen(true); }
     else if (openTarget === "sources") setSourceOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openTarget]);
   const [includeReviewTasks, setIncludeReviewTasks] = useState(true);
   const [clearingReviews, setClearingReviews] = useState(false);
@@ -284,14 +287,14 @@ export default function ReviewsPage() {
         <>
           <button
             type="button"
-            onClick={() => setPodcastOpen(true)}
+            onClick={() => { if (requireLogin("پادکست مرور")) setPodcastOpen(true); }}
             className="w-full mb-3 py-2.5 rounded-xl bg-gradient-to-l from-rose-500 to-orange-500 text-white font-bold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
             📻 پادکست مرورهای امروز — گوش بده!
           </button>
           <button
             type="button"
-            onClick={() => setAudioOpen(true)}
+            onClick={() => { if (requireLogin("استودیوی صوتی")) setAudioOpen(true); }}
             className="w-full mb-3 py-2.5 rounded-xl bg-gradient-to-l from-teal-600 to-emerald-600 text-white font-bold text-sm hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
           >
             🎧 استودیوی صوتی — پرسش‌وپاسخ، پادکست و پخش سریع کارت‌ها

@@ -10,6 +10,8 @@ import {
 } from "../lib/mindmapImages";
 import { fetchWithOfflineCache } from "../lib/offlineCache";
 import { toFa } from "../lib/jalali";
+import { useLoginBlocked, useRequireLogin } from "./LoginGate";
+import { openAuthGate } from "../lib/appEvents";
 import type { MindmapRef } from "../types";
 
 /**
@@ -183,7 +185,7 @@ export function ZoomableImage({ url, htmlUrl, alt }: { url?: string; htmlUrl?: s
   );
 }
 
-export default function MindmapViewer({ images, onClose }: { images: MindmapRef[]; onClose: () => void }) {
+function MindmapViewerInner({ images, onClose }: { images: MindmapRef[]; onClose: () => void }) {
   const [index, setIndex] = useState(0);
   const current = images[Math.min(index, images.length - 1)];
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -283,12 +285,13 @@ export default function MindmapViewer({ images, onClose }: { images: MindmapRef[
  */
 export function MindmapOpenButton({ images }: { images: MindmapRef[] }) {
   const [open, setOpen] = useState(false);
+  const requireLogin = useRequireLogin();
   if (!images.length) return null;
   return (
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => { if (requireLogin("مایندمپ و اسکچ‌نوت")) setOpen(true); }}
         className="w-full rounded-2xl border border-teal-300 bg-teal-50 dark:bg-teal-900/25 dark:border-teal-700 px-3 py-2.5 text-sm font-bold text-teal-700 dark:text-teal-300 active:scale-[0.99]"
       >
         🗺 مشاهدهٔ مایندمپ مرتبط{images.length > 1 ? ` (${toFa(images.length)} تصویر)` : ""}
@@ -297,4 +300,23 @@ export function MindmapOpenButton({ images }: { images: MindmapRef[] }) {
       {open && <MindmapViewer images={images} onClose={() => setOpen(false)} />}
     </>
   );
+}
+
+/** اسکچ‌نوت/مایندمپ محتوای آماده‌ی اپ است و نیازمند حساب تلفنی (دفاع دوم؛ قفل اصلی در دکمه‌ی بازکننده است) */
+export default function MindmapViewer({ images, onClose }: { images: MindmapRef[]; onClose: () => void }) {
+  const blocked = useLoginBlocked();
+  if (blocked) {
+    return (
+      <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/85 p-4" role="dialog" aria-modal="true" aria-label="مایندمپ نیازمند ورود">
+        <div className="rounded-3xl bg-white dark:bg-slate-900 p-5 max-w-sm w-full text-center flex flex-col items-center gap-3 shadow-2xl">
+          <div className="text-4xl" aria-hidden>🔐</div>
+          <p className="text-sm font-bold">مایندمپ و اسکچ‌نوت نیازمند حساب است</p>
+          <p className="text-[12px] leading-relaxed text-slate-500 dark:text-slate-400">تصاویر آماده‌ی اپ با حساب تلفنی باز می‌شوند.</p>
+          <button type="button" onClick={() => { onClose(); openAuthGate(); }} className="w-full rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold py-2.5 text-sm">📱 ورود / ثبت‌نام با شماره تلفن</button>
+          <button type="button" onClick={onClose} className="text-sm text-slate-500 hover:underline">بستن</button>
+        </div>
+      </div>
+    );
+  }
+  return <MindmapViewerInner images={images} onClose={onClose} />;
 }

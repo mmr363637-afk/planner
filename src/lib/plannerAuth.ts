@@ -385,6 +385,40 @@ export async function reportDailyStudy(sb: SupabaseClient, sessions: StudySessio
   return results.filter((r) => r.status === "fulfilled").length;
 }
 
+/**
+ * آیا برای امکاناتِ «حسابی» باید جلوی کاربر گرفته شود؟ (منطق خالص — تست‌پذیر)
+ * مهمان (بدون نشست) و حساب ناشناسِ قدیمی قفل‌اند؛ حساب تلفنی و حالت نامشخصِ اولیه آزادند
+ * (نامشخص در تست‌ها و چند لحظه‌ی اول اجرا جلوی صفحه‌ها را نمی‌گیرد).
+ */
+export function isAccountGateBlocked(status: AccountStatus): boolean {
+  return status === "guest" || status === "anon";
+}
+
+/** جمع ثانیه‌ی مطالعه به‌ازای هر مبحث (topicId) از روی جلسه‌ها — خالص و تست‌پذیر */
+export function aggregateTopicSeconds(sessions: StudySession[]): { topicKey: string; seconds: number }[] {
+  const byTopic = new Map<string, number>();
+  for (const s of sessions) {
+    const key = s.topicId?.trim();
+    if (!key) continue;
+    const seconds = Math.max(0, Math.round((s.durationMinutes ?? 0) * 60));
+    if (!seconds) continue;
+    byTopic.set(key, (byTopic.get(key) ?? 0) + seconds);
+  }
+  return [...byTopic.entries()]
+    .map(([topicKey, seconds]) => ({ topicKey, seconds: Math.min(seconds, 31_536_000) }))
+    .sort((a, b) => b.seconds - a.seconds);
+}
+
+/** گزارش مجموع مطالعه‌ی هر مبحث به سرور (topic_study_totals) — برای تحلیل «هر مبحث چقدر خوانده شده» */
+export async function reportTopicStudy(sb: SupabaseClient, sessions: StudySession[]): Promise<number> {
+  const rows = aggregateTopicSeconds(sessions).slice(0, 80);
+  if (!rows.length) return 0;
+  const results = await Promise.allSettled(
+    rows.map(({ topicKey, seconds }) => sb.rpc("report_topic_seconds", { p_topic_key: topicKey, p_seconds: seconds })),
+  );
+  return results.filter((r) => r.status === "fulfilled").length;
+}
+
 export interface LeaderboardRow {
   displayName: string;
   totalSeconds: number;

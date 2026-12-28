@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "../store";
+import { LoginLockModal, useLoginBlocked } from "./LoginGate";
 import { Button, Card, Chip, EmptyState, Modal, ProgressBar, SectionTitle, inputClass } from "./ui";
 import { clearHubCaches, lessonOnlyProgress } from "../lib/contentHub";
 import { clearLibraryCaches } from "../lib/libraryRepo";
@@ -331,7 +332,7 @@ function LessonReader({ lesson, subject, appKeys, onClose }: LessonReaderProps) 
   );
 }
 
-export default function LessonLibrary({ open, onClose }: { open: boolean; onClose: () => void }) {
+function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, setLessonCompleted, setLibraryVersion, toast } = useStore();
   const [load, setLoad] = useState<LibraryLoad | null>(null);
   const [loading, setLoading] = useState(false);
@@ -864,4 +865,13 @@ function LessonRow({
       </div>
     </Card>
   );
+}
+
+/** درسنامه‌ها از «محتوای اپ» است و نیازمند حساب تلفنی — کارت‌ها و برنامه‌ریزیِ شخصی آزادند */
+export default function LessonLibrary(props: { open: boolean; onClose: () => void }) {
+  const blocked = useLoginBlocked();
+  if (props.open && blocked) {
+    return <LoginLockModal open onClose={props.onClose} feature="درسنامه‌ها" icon="📚" hint="درسنامه‌های آماده‌ی اپ با حساب تلفنی باز می‌شوند. کارت‌های خودت، برنامه و مطالعه همچنان بدون ورود آزادند." />;
+  }
+  return <LessonLibraryInner {...props} />;
 }

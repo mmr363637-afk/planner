@@ -15,6 +15,8 @@
 
 import type { TtsMode, TtsSettings } from "../types";
 import { mediaSessionSupported } from "./mediaSession";
+import { getAccountSnapshot, isAccountGateBlocked } from "./plannerAuth";
+import { openAuthGate } from "./appEvents";
 
 export const TTS_MAX_TEXT = 4000;
 export const TTS_CHUNK_LEN = 190;
@@ -301,6 +303,16 @@ export class SpeechController {
 
   play(fromIndex?: number) {
     if (this.items.length === 0) return;
+    // استفاده از صدا (پخش مرور صوتی/پادکست/استودیو) نیازمند حساب تلفنی است —
+    // در تست‌ها وضعیت «نامشخص» است و قفل اعمال نمی‌شود.
+    if (isAccountGateBlocked(getAccountSnapshot().status)) {
+      this.error = "برای پخش صوتی با شماره تلفنت وارد شو 🔐";
+      this.playing = false;
+      this.paused = false;
+      this.emit();
+      openAuthGate();
+      return;
+    }
     this.stopAudio();
     this.playing = true;
     this.paused = false;

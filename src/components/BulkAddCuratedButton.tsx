@@ -3,6 +3,7 @@ import { useStore } from "../store";
 import { Button, ConfirmDialog } from "./ui";
 import { curatedPending } from "../lib/deckScope";
 import { toFa } from "../lib/jalali";
+import { useLoginBlocked, useRequireLogin } from "./LoginGate";
 import type { CuratedPack } from "../lib/curatedPacks";
 
 /** از این تعداد به بالا، «افزودن همه» اول تأیید می‌گیرد تا یک تپ اشتباه صدها کارت نسازد */
@@ -31,9 +32,19 @@ export function BulkAddCuratedButton({
 }) {
   const { state, importCuratedCards, toast } = useStore();
   const [confirming, setConfirming] = useState(false);
+  const blocked = useLoginBlocked();
+  const requireLogin = useRequireLogin();
   const pending = useMemo(() => curatedPending(packs, state.flashcards), [packs, state.flashcards]);
   const count = pending.reduce((sum, x) => sum + x.indices.length, 0);
   if (count === 0) return null;
+  // کارت‌های آماده‌ی اپ پشت لاگین‌اند؛ کارت‌های ساخته‌ی خودِ کاربر آزادند
+  if (blocked) {
+    return (
+      <Button variant={variant} size={size} className={className} onClick={() => requireLogin("کارت‌های منتخب اپ")}>
+        🔒 افزودن یک‌جای کارت‌های منتخب اپ ({toFa(count)})
+      </Button>
+    );
+  }
 
   const addAll = () => {
     let n = 0;
