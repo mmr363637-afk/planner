@@ -103,13 +103,21 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
-            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/planner-release.keystore
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > android/planner-release.keystore
             cat > android/keystore.properties <<EOF
           storeFile=$GITHUB_WORKSPACE/android/planner-release.keystore
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyAlias=${ANDROID_KEY_ALIAS:-planner}
           keyPassword=$ANDROID_KEYSTORE_PASSWORD
           EOF
+            KS_SIZE=$(stat -c%s android/planner-release.keystore)
+            echo "Keystore size: $KS_SIZE bytes (expected 2658)"
+            if ! keytool -list -keystore android/planner-release.keystore -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "${ANDROID_KEY_ALIAS:-planner}" > /tmp/kscheck.log 2>&1; then
+              echo "::error title=Keystore::اعتبارسنجی کلید امضا ناموفق بود؛ یعنی رمز، alias یا مقدار base64 دقیق کپی نشده است."
+              while IFS= read -r ksline; do echo "::error title=Keystore::$ksline"; done < /tmp/kscheck.log
+              exit 1
+            fi
+            echo "::notice::Keystore معتبر است (size=$KS_SIZE)."
             echo "APK_MODE=release" >> "$GITHUB_ENV"
             echo "✅ کلیدِ دائمی یافت شد؛ APK به‌صورت release امضا می‌شود."
           else
@@ -126,12 +134,38 @@ jobs:
 
       - name: ساختِ APK
         run: |
+          sed -i 's/-Xmx1536m/-Xmx3g/' android/gradle.properties || true
           cd android
+          set +e
           if [ "$APK_MODE" = "release" ]; then
-            ./gradlew assembleRelease --no-daemon
+            ./gradlew assembleRelease --no-daemon 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
           else
-            ./gradlew assembleDebug --no-daemon
+            ./gradlew assembleDebug --no-daemon 2>&1 | tee "$GITHUB_WORKSPACE/gradle-build.log"
           fi
+          GRADLE_STATUS=${PIPESTATUS[0]}
+          set -e
+          if [ "$GRADLE_STATUS" -ne 0 ]; then
+            grep -E "FAILURE|What went wrong|error:|Execution failed|Could not|invalid|Exception|Keystore|password" "$GITHUB_WORKSPACE/gradle-build.log" | tail -30 > /tmp/gradle-errors.txt || true
+            {
+              echo "## ❌ خطای ساختِ Gradle"
+              echo '```'
+              cat /tmp/gradle-errors.txt || true
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            while IFS= read -r errline; do
+              clean=$(printf '%s' "$errline" | tr '\r\n' ' ' | sed 's/%/%25/g')
+              echo "::error title=Gradle::$clean"
+            done < /tmp/gradle-errors.txt
+            exit 1
+          fi
+
+      - name: آپلودِ لاگِ Gradle (فقط هنگام خطا)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-build-log
+          path: gradle-build.log
+          if-no-files-found: ignore
 
       - name: آماده‌سازیِ فایلِ خروجی
         run: |
