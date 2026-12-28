@@ -41,7 +41,7 @@
 // v31: planner 1.28.0 — مجموعهٔ تازهٔ Flashcards/ با مایندمپ‌های مرتبط؛ تصاویر
 //      /mindmaps/ عمداً هیچ‌وقت در کشِ سرویس‌ورکر نمی‌مانند (فقط با درخواست کاربر لود
 //      و با رفتن به کارت بعد از حافظهٔ موقت آزاد می‌شوند — مثل /qbank/).
-const CACHE = "study-planner-v41";
+const CACHE = "study-planner-v42";
 const BASE = self.registration.scope;
 const appUrl = (path = "") => new URL(path, BASE).href;
 const CORE = [
