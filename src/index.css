@@ -957,13 +957,18 @@ html.dark .brand-gradient {
   background-clip: text;
 }
 
-/* ورود سینمایی صفحه‌ها */
+/* ورود سینمایی صفحه‌ها
+   ⚠️ عمداً fill-mode برابرِ `backwards` است (نه `both`): اگر استایلِ پایانیِ
+   transform/filter روی <main> بماند، یک containing-block برای همه‌ی فرزندانِ
+   fixed (مودال‌ها و لایه‌های تمام‌صفحه) می‌سازد و آن‌ها با اسکرولِ صفحه
+   جابه‌جا می‌شوند و زیر نوارها گیر می‌کنند — باگِ تأییدشده‌ی QA.
+   `filter: blur` هم به همین دلیل از کی‌فریم حذف شد. */
 @keyframes rise-in {
-  from { opacity: 0; transform: translateY(14px); filter: blur(3px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .animate-rise {
-  animation: rise-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: rise-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 
 /* تقویت نور صحنه‌های پس‌زمینه (PageBackdrop) در هر دو تم */

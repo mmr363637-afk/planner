@@ -101,9 +101,18 @@ function rowToProfile(r: ProfileRow): PlannerProfile {
 
 // ---------- خطاهای فارسی ----------
 
+/** پیام یکپارچه‌ی قطع شبکه — عیناً در ensureMyProfile برای تشخیص «تلاش دوباره نکن» استفاده می‌شود */
+const NETWORK_FA =
+  "اتصال به سرور برقرار نشد؛ اینترنت (یا فیلترشکن) را بررسی کن و دوباره تلاش کن. داده‌های محلی‌ات امن‌اند و پاک نمی‌شوند.";
+
+function isNetworkText(m: string): boolean {
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|terminated|timeout|timed\s?out|operation was aborted|aborterror/i.test(m);
+}
+
 function faError(error: { message?: string; code?: string } | null, fallback: string): string {
   if (!error?.message) return fallback;
   const m = error.message;
+  if (isNetworkText(m)) return NETWORK_FA;
   if (/account_banned/i.test(m)) return "این حساب مسدود شده است؛ برای راهنمایی با پشتیبانی در تماس باش.";
   if (/already.*(registered|exists)|user.*exists/i.test(m)) return "این شماره قبلاً ثبت‌نام کرده است؛ وارد شو.";
   if (/invalid login credentials|invalid email or password/i.test(m)) return "شماره یا رمز عبور درست نیست.";
@@ -167,9 +176,27 @@ export async function signUpWithPhone(
     const { error: signInError } = await sb.auth.signInWithPassword({ email: phoneToEmail(phone), password });
     if (signInError) throw new Error("حساب ساخته شد اما ورود خودکار نشد؛ حالا با همین رمز وارد شو.");
   }
-  await ensureMyProfile(sb, data.user, phone, displayName).catch(() => undefined);
+  await profileWithin(ensureMyProfile(sb, data.user, phone, displayName));
   await refreshPlannerAccount(sb);
   return { userId: data.user.id, phoneNorm: phone, displayName };
+}
+
+/**
+ * پروفایل نباید مسیرِ ورود را گروگان بگیرد: روی شبکه‌ی کند درخواست پروفایل
+ * دقیقه‌ها طول می‌کشید و صفحه‌ی ورود «هنگ» کرده به نظر می‌رسید. حداکثر چند ثانیه
+ * صبر می‌کنیم؛ بقیه‌اش در پس‌زمینه (applySession) کامل می‌شود و نام از متادیتا می‌آید.
+ */
+const PROFILE_WAIT_MS = 6_000;
+async function profileWithin<T>(p: Promise<T>, ms = PROFILE_WAIT_MS): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<null>((res) => {
+    timer = setTimeout(() => res(null), ms);
+  });
+  try {
+    return await Promise.race([p.catch(() => null), timeout]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 export async function signInWithPhone(
@@ -180,7 +207,7 @@ export async function signInWithPhone(
   const phone = validateCredentials(phoneRaw, password);
   const { data, error } = await sb.auth.signInWithPassword({ email: phoneToEmail(phone), password });
   if (error || !data.user) throw new Error(faError(error, "ورود ناموفق بود."));
-  const profile = await ensureMyProfile(sb, data.user, phone).catch(() => null);
+  const profile = await profileWithin(ensureMyProfile(sb, data.user, phone));
   await refreshPlannerAccount(sb);
   return {
     userId: data.user.id,
@@ -225,7 +252,13 @@ export async function ensureMyProfile(
   phoneNorm?: string | null,
   displayName?: string | null,
 ): Promise<PlannerProfile | null> {
-  const existing = await fetchMyProfile(sb, user.id).catch(() => null);
+  let existing: PlannerProfile | null = null;
+  try {
+    existing = await fetchMyProfile(sb, user.id);
+  } catch (e) {
+    // شبکه قطع است: درجِ پروفایل هم بی‌فایده است؛ سه درخواستِ هنگ‌دارِ پشت‌سرهم نزن
+    if (e instanceof Error && e.message === NETWORK_FA) return null;
+  }
   if (existing) return existing;
   const phone = phoneNorm ?? phoneOfUser(user);
   const name = displayName ?? metaDisplayName(user) ?? "کاربر برنامه‌ریز";
@@ -335,24 +368,36 @@ async function applySession(sb: SupabaseClient, user: User | null): Promise<void
     setSnapshot({ status: "anon", userId: user.id, phoneNorm: null, displayName: null, role: null, plan: "free", premiumUntil: null, banned: false, banReason: null });
     return;
   }
-  let profile: PlannerProfile | null = null;
-  try {
-    profile = await ensureMyProfile(sb, user, phone);
-  } catch {
-    profile = null;
-  }
   const metaName = metaDisplayName(user);
+  // ⚡ وضعیت «واردشده» فوری از روی خودِ نشست محلی ست می‌شود تا روی شبکه‌ی کند،
+  // ورود و بازشدنِ امکانات حسابی دقیقه‌ها منتظر چند درخواستِ پروفایل نمانَد.
+  // پروفایلِ سرور در پس‌زمینه خوانده/تعمیر و اسنپ‌شات بعداً با داده‌ی کامل به‌روز می‌شود.
   setSnapshot({
     status: "phone",
     userId: user.id,
-    phoneNorm: profile?.phoneNorm ?? phone,
-    displayName: profile?.displayName ?? metaName ?? "کاربر برنامه‌ریز",
-    role: profile?.role ?? "user",
-    plan: profile?.plan ?? "free",
-    premiumUntil: profile?.premiumUntil ?? null,
-    banned: !!profile?.bannedAt,
-    banReason: profile?.banReason ?? null,
+    phoneNorm: phone,
+    displayName: metaName ?? "کاربر برنامه‌ریز",
+    role: "user",
+    plan: "free",
+    premiumUntil: null,
+    banned: false,
+    banReason: null,
   });
+  void ensureMyProfile(sb, user, phone)
+    .then((profile) => {
+      if (!profile || snapshot.status !== "phone" || snapshot.userId !== user.id) return;
+      setSnapshot({
+        ...snapshot,
+        phoneNorm: profile.phoneNorm ?? phone,
+        displayName: profile.displayName,
+        role: profile.role,
+        plan: profile.plan,
+        premiumUntil: profile.premiumUntil,
+        banned: !!profile.bannedAt,
+        banReason: profile.banReason,
+      });
+    })
+    .catch(() => undefined);
 }
 
 export async function refreshPlannerAccount(sb: SupabaseClient): Promise<AccountSnapshot> {

@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import AiAssistant, { AiAssistantTrigger } from "../components/AiAssistant";
 import { AiAssistantCard } from "../components/SettingsExtras";
@@ -62,13 +63,13 @@ describe("دستیار سراسری: دسترسی و اتصال", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     render(<App />);
-    for (const label of ["خانه", "برنامه", "مطالعه", "مرور", "آمار", "امتحانات"]) {
-      fireEvent.click(screen.getByRole("button", { name: label }));
+    for (const [label, name] of [["خانه", /🏠خانه/], ["برنامه", /📅برنامه/], ["مطالعه", /⏱️مطالعه/], ["مرور", /🔁مرور/], ["آمار", /📊آمار/], ["امتحانات", /📝امتحانات/]] as const) {
+      await openTab(name);
       await openConnected();
       expect(await screen.findByText(`همراهِ بخش ${label === "برنامه" ? "تقویم" : label}`)).toBeTruthy();
       close();
     }
-    fireEvent.click(screen.getByRole("button", { name: "برنامه" }));
+    await openTab(/📅برنامه/);
     for (const [label, section] of [["🌤️ روز من", "روز من"], ["برنامه‌ها", "برنامه‌ها"], ["دروس", "دروس"], ["⏰ هفتگی", "برنامهٔ ثابت هفته"]]) {
       fireEvent.click(await screen.findByRole("button", { name: label }));
       await openConnected();

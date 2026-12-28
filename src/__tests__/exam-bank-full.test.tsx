@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import App from "../App";
@@ -66,7 +67,7 @@ describe("بانک همراهِ اپ (۱۷٬۹۳۶ سؤال، gzip)", () => {
     const dismiss = screen.queryByRole("button", { name: "بزن بریم! 🚀" });
     if (dismiss) fireEvent.click(dismiss);
 
-    fireEvent.click(screen.getAllByText("امتحانات")[0]);
+    await openTab(/📝امتحانات/);
     fireEvent.click(await screen.findByRole("button", { name: /بانک سؤال پره‌انترنی/ }));
     expect(await screen.findByText(/بانک کامل/)).toBeTruthy();
     // شمارش کل سؤال‌ها در سرصفحه (همان مانیفست)

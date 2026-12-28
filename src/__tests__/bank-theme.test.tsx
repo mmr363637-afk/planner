@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import App from "../App";
 import { STORAGE_KEY } from "../lib/persist";
@@ -119,17 +119,19 @@ describe("بانک سؤال پره‌انترنی/دستیاری — همان ت
         },
       }),
     );
-    const { container } = render(<App />);
+    render(<App />);
     expect(document.documentElement.classList.contains("dark")).toBe(true);
 
-    fireEvent.click(screen.getAllByText("امتحانات")[0]);
+    fireEvent.click(screen.getByRole("button", { name: "همهٔ امکانات" }));
+    const menu = await screen.findByRole("dialog", { name: /همهٔ امکانات/ });
+    fireEvent.click(within(menu).getByRole("button", { name: /📝امتحانات/ }));
     fireEvent.click(await screen.findByRole("button", { name: /بانک سؤال پره‌انترنی/ }));
     // چانکِ بانک تنبل است؛ تا رندر شدنش صبر کن (سربرگِ بخش)
     await screen.findByText(/🏥 بانک سؤال پره‌انترنی و دستیاری/);
 
     // پوستهٔ تمام‌صفحهٔ بانک — همان لایه‌ای که کلِ صفحه را می‌پوشانَد
     const findShell = () =>
-      [...container.querySelectorAll("div")].find(
+      [...document.querySelectorAll("div")].find(
         (d) =>
           typeof d.className === "string" &&
           d.className.includes("fixed") &&

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { addDays, todayKey } from "../lib/jalali";
 import { STORAGE_KEY } from "../lib/persist";
@@ -44,7 +45,7 @@ function seedPlan() {
 }
 
 async function openPlanEdit() {
-  fireEvent.click(screen.getAllByText("برنامه")[0]);
+  await openTab(/📅برنامه/);
   fireEvent.click(await screen.findByText("برنامه‌ها"));
   fireEvent.click(await screen.findByTitle("ویرایش برنامه — افزودن/حذف مبحث، بازه و زمان"));
   return screen.findByText("مباحث برنامه");

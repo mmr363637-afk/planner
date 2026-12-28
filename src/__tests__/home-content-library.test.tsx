@@ -111,8 +111,8 @@ describe("کارتِ محتوا در صفحهٔ اول", () => {
     render(<App />);
     const dismiss = screen.queryByRole("button", { name: "بزن بریم! 🚀" });
     if (dismiss) fireEvent.click(dismiss);
-    // خانه رندر شده (ناوبریِ پایین همیشه هست) ولی کارتِ محتوا خاموش است
-    await screen.findByText("امتحانات", undefined, LONG);
+    // خانه رندر شده ولی کارتِ محتوا خاموش است (نوار پایین حذف شده؛ نشانه‌ی خانه تیترِ کارهای امروز است)
+    await screen.findByText("کارهای امروز", undefined, LONG);
     expect(screen.queryByTestId("home-content-library")).toBeNull();
   });
 

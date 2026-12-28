@@ -90,6 +90,10 @@ import {
   stripStateForCloud,
   getSupabaseClient,
   legacySessionBelongsToPlanner,
+  timedFetch,
+  supabaseTimeoutForUrl,
+  isNetworkErrorText,
+  NETWORK_ERROR_FA,
 } from "../supabaseSync";
 import type { UserSettings } from "../../types";
 
@@ -320,5 +324,49 @@ describe("legacySessionBelongsToPlanner (مهاجرت نشست به کلید ا�
     expect(legacySessionBelongsToPlanner(null)).toBe(false);
     expect(legacySessionBelongsToPlanner("not json")).toBe(false);
     expect(legacySessionBelongsToPlanner("{}")).toBe(false);
+  });
+});
+
+describe("timedFetch و پیام شبکه (ضدِ هنگ روی شبکه‌ی کند/فیلترشده)", () => {
+  it("مهلتِ درخواست برحسب مسیر: ورود کوتاه، بکاپ بلندتر", () => {
+    expect(supabaseTimeoutForUrl("https://x.supabase.co/auth/v1/token?grant_type=password")).toBe(15_000);
+    expect(supabaseTimeoutForUrl("https://x.supabase.co/rest/v1/rpc/save_planner_state")).toBe(30_000);
+    expect(supabaseTimeoutForUrl("https://x.supabase.co/rest/v1/profiles")).toBe(20_000);
+  });
+
+  it("درخواستِ بی‌پاسخ بعد از مهلت قطع (Abort) می‌شود، نه بعد از دقیقه‌ها", async () => {
+    const hanging = vi.fn((_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_res, rej) => {
+        init?.signal?.addEventListener("abort", () => rej(new Error("aborted-by-timeout")));
+      }),
+    );
+    await expect(
+      timedFetch("https://x.supabase.co/auth/v1/token", {}, 20, hanging as unknown as typeof fetch),
+    ).rejects.toThrow("aborted-by-timeout");
+    expect(hanging).toHaveBeenCalledTimes(1);
+  });
+
+  it("پاسخِ سریع سالم برمی‌گردد و سیگنالِ ازپیش‌لغوشده‌ی فراخواننده هم منتقل می‌شود", async () => {
+    const okFetch = vi.fn(async () => new Response("ok", { status: 200 }));
+    const res = await timedFetch("https://x.supabase.co/rest/v1/profiles", {}, 1000, okFetch as unknown as typeof fetch);
+    expect(res.status).toBe(200);
+
+    const ctrl = new AbortController();
+    ctrl.abort();
+    const neverFetch = vi.fn(async (_u: unknown, init?: RequestInit) => {
+      if (init?.signal?.aborted) throw new Error("caller-aborted");
+      return new Response("x");
+    });
+    await expect(
+      timedFetch("https://x.supabase.co/rest/v1/profiles", { signal: ctrl.signal }, 1000, neverFetch as unknown as typeof fetch),
+    ).rejects.toThrow("caller-aborted");
+  });
+
+  it("متن‌های خامِ شبکه تشخیص داده می‌شوند و خطای عادیِ ورود خطای شبکه نیست", () => {
+    expect(isNetworkErrorText("Failed to fetch")).toBe(true);
+    expect(isNetworkErrorText("NetworkError when attempting to fetch resource.")).toBe(true);
+    expect(isNetworkErrorText("timeout after 15000ms")).toBe(true);
+    expect(isNetworkErrorText("invalid login credentials")).toBe(false);
+    expect(NETWORK_ERROR_FA).toContain("اینترنت");
   });
 });

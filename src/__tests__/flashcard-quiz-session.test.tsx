@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { toFa, todayKey } from "../lib/jalali";
 import { STORAGE_KEY } from "../lib/persist";
@@ -29,7 +30,7 @@ function seed() {
 const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
 
 async function openDeck() {
-  fireEvent.click(screen.getAllByText("مرور")[0]);
+  await openTab(/🔁مرور/);
   fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
   return screen.findByText("فشار خون");
 }
@@ -87,7 +88,7 @@ describe("جلسهٔ چهارگزینه‌ای از فلش‌کارت‌ها", (
     render(<App />);
     const dismiss = screen.queryByRole("button", { name: "بزن بریم! 🚀" });
     if (dismiss) fireEvent.click(dismiss);
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
     await screen.findByText("فشار خون");
     fireEvent.click(screen.getByRole("button", { name: /مرور این مبحث/ }));

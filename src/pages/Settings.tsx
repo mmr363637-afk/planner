@@ -1,7 +1,7 @@
 import AboutAppButton from "../components/AboutAppButton";
 import { openGuideVideos, openWhatsNew } from "../lib/appEvents";
 import StorageHealth from "../components/StorageHealth";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import { useAmbient } from "../ambient";
 import { Button, Card, ConfirmDialog, Modal, ProgressBar, SectionTitle, Segmented, Toggle, inputClass } from "../components/ui";
@@ -14,7 +14,7 @@ import { AMBIENT_SOUNDS } from "../lib/ambientMeta";
 import { buildICS, downloadICS, eventsFromState } from "../lib/calendar";
 import QrTransfer from "../components/QrTransfer";
 import TrashView from "../components/TrashView";
-import { isNativeApp, notificationPermission, notify, refreshNotificationPermission, requestNotificationPermission } from "../lib/notify";
+import { isNativeApp, isNativeShell, notificationPermission, notify, refreshNotificationPermission, requestNotificationPermission } from "../lib/notify";
 import { usePwaInstall } from "../lib/pwaInstall";
 import AudioSettings from "../components/AudioSettings";
 import { ACCENT_PRESETS, isLightAccent } from "../lib/accent";
@@ -116,14 +116,27 @@ function InstallCard() {
 function AppDownloadsRow() {
   const [info, setInfo] = useState<AppDownloadInfo | null>(() => loadCachedDownloads());
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    const ctrl = new AbortController();
-    fetchLatestDownloads(ctrl.signal)
-      .then((d) => { if (alive) setInfo(d); })
-      .catch(() => { if (alive) setFailed(true); });
-    return () => { alive = false; ctrl.abort(); };
+  const [checking, setChecking] = useState(false);
+  const check = useCallback(async () => {
+    setChecking(true);
+    setFailed(false);
+    try {
+      setInfo(await fetchLatestDownloads());
+    } catch {
+      setFailed(true);
+    } finally {
+      setChecking(false);
+    }
   }, []);
+  // در اپ بومی (اندروید/EXE) واکشیِ خودکار از گیت‌هاب انجام نمی‌دهیم: روی شبکه‌ی فیلترشده
+  // هنگ می‌کرد و برنامه‌ی محلی نباید به گیت‌هاب وابسته باشد. کشِ تازه هم کافی است؛
+  // در غیر این صورت فقط در وب و با مهلتِ کوتاهِ داخلِ fetchLatestDownloads تلاش می‌شود.
+  useEffect(() => {
+    if (isNativeShell()) return;
+    const cached = loadCachedDownloads();
+    if (cached && Date.now() - cached.fetchedAt < 6 * 3600_000) return;
+    void check();
+  }, [check]);
 
   const linkCls =
     "mt-2 w-full inline-flex items-center justify-center gap-2 font-medium transition-colors select-none text-xs px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50";
@@ -132,6 +145,14 @@ function AppDownloadsRow() {
     <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/60">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[13px] font-bold text-slate-800 dark:text-slate-100">📥 دانلود مستقیم آخرین نسخه</div>
+        <button
+          type="button"
+          onClick={() => void check()}
+          disabled={checking}
+          className="shrink-0 text-[11px] font-medium text-teal-600 dark:text-teal-400 disabled:opacity-50"
+        >
+          {checking ? "در حال بررسی…" : "↻ بررسی تازه"}
+        </button>
         {info && (
           <span className="text-[11px] text-slate-400 shrink-0">
             نسخه {toFa(info.version)}{info.publishedAt ? ` · ${formatJalaliLong(toDateKey(new Date(info.publishedAt)), false)}` : ""}
@@ -446,47 +467,6 @@ export default function SettingsPage() {
             ))}
           </div>
         )}
-
-        {/* 🎨 خانوادهٔ تمِ یکپارچه — پس‌زمینه + رنگ برنامه با هم */}
-        <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700/60">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-200">🎨 تم یکپارچه</span>
-            <span className="text-[10px] text-slate-400 text-left">کلِ محیط (پس‌زمینه + رنگ دکمه‌ها) با هم عوض می‌شود</span>
-          </div>
-          <div className="grid grid-cols-3 gap-2 mt-3">
-            {THEME_FAMILIES.map((fam) => {
-              const selected = matchedThemeFamily(s.themePack, s.accentColor)?.id === fam.id;
-              const isDarkNow = document.documentElement.classList.contains("dark");
-              return (
-                <button
-                  key={fam.id}
-                  type="button"
-                  title={`${fam.label} — ${fam.hint}`}
-                  onClick={() => updateSettings({ themePack: fam.pack, accentColor: fam.accent, themeFamily: fam.id })}
-                  className={cn(
-                    "rounded-xl border p-2 text-center transition-all",
-                    selected
-                      ? "border-slate-700 dark:border-slate-200 ring-2 ring-slate-700/30 dark:ring-white/40"
-                      : "border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-500",
-                  )}
-                >
-                  <span
-                    className="block h-9 rounded-lg overflow-hidden border border-black/5 relative"
-                    style={{ backgroundColor: isDarkNow ? fam.pack === "oled" ? "#050505" : THEME_PACKS.find((p) => p.id === fam.pack)?.background.dark : THEME_PACKS.find((p) => p.id === fam.pack)?.background.light }}
-                    aria-hidden="true"
-                  >
-                    <span className="absolute left-1.5 top-1.5 w-3.5 h-3.5 rounded-full border border-white/60" style={{ backgroundColor: fam.accent }} />
-                    <span className="absolute inset-x-3 top-1/2 h-2 rounded bg-white/80 dark:bg-white/20" />
-                  </span>
-                  <span className="block text-[10px] mt-1 leading-tight text-slate-600 dark:text-slate-300">{fam.emoji} {fam.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <div className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-            با یک انتخاب، هم رنگ صفحه/کارت‌ها و هم رنگ دکمه‌ها و نمودارها هم‌خانواده می‌شوند؛ اگر خواستی، پایین‌تر می‌توانی هر کدام را جدا تنظیم کنی.
-          </div>
-        </div>
 
         {/* 🎨 خانوادهٔ تمِ یکپارچه — پس‌زمینه + رنگ برنامه با هم */}
         <div className="mt-5 pt-4 border-t border-slate-100 dark:border-slate-700/60">

@@ -100,8 +100,12 @@ export default function ExamBankSession({ run, onExit, onRestart }: { run: BankR
     recordBankAnswer(current, optionIndex, correct, Date.now() - startedQuestionAt.current);
   };
 
-  /** رد کردن سؤال = «بی‌پاسخ»؛ نه پاسخی ثبت می‌شود نه غلط حساب می‌شود */
-  const skip = () => setIndex((i) => Math.min(i + 1, questions.length - 1));
+  /** رد کردن سؤال = «بی‌پاسخ»؛ نه پاسخی ثبت می‌شود نه غلط حساب می‌شود.
+   *  در سؤالِ آخر، رد کردن یعنی پایان آزمون (قبلاً بی‌اثر بود و کاربر گیر می‌کرد). */
+  const skip = () => {
+    if (index === questions.length - 1) setFinished(true);
+    else setIndex((i) => i + 1);
+  };
   const goNext = () => {
     if (index === questions.length - 1) setFinished(true);
     else setIndex((i) => Math.min(i + 1, questions.length - 1));

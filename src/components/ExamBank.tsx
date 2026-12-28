@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useStore } from "../store";
 import { Button, Card, Chip, ProgressBar, SectionTitle, StatTile, Toggle, inputClass } from "./ui";
 import { PageBackdrop } from "./PageBackdrop";
@@ -235,7 +236,8 @@ export default function ExamBank({ open, onClose }: { open: boolean; onClose: ()
 
   if (!open) return null;
 
-  const shell = (children: React.ReactNode) => (
+  // پورتال به body تا لایه‌ی fixed زیر انیمیشنِ صفحه‌ی مادر گیر نکند (با اسکرول جابه‌جا نشود)
+  const shell = (children: React.ReactNode) => createPortal(
     <div
       // 🎨 همان پس‌زمینهٔ «خانه» (پالتِ تمِ فعال)، به‌علاوهٔ گرافیکِ ثابتِ صفحه؛
       // قبلاً این لایه فقط رنگِ تخت داشت و به همین دلیل ورود به بانک حسِ «عوض
@@ -255,7 +257,8 @@ export default function ExamBank({ open, onClose }: { open: boolean; onClose: ()
         />
       )}
       <div className="relative">{children}</div>
-    </div>
+    </div>,
+    document.body,
   );
 
   if (run) {

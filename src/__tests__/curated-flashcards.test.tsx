@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { act, cleanup, configure, fireEvent, render, screen, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { buildDecks, shuffleSeededId } from "../components/Flashcards";
 import { curatedCardKey, ensureCuratedPacks, getCuratedPacks, type CuratedPack } from "../lib/curatedPacks";
@@ -25,7 +26,7 @@ async function completeOnboarding() {
 }
 
 async function goToCardsTab() {
-  fireEvent.click(screen.getAllByText("مرور")[0]);
+  await openTab(/🔁مرور/);
   fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
   // ویوی کارت‌ها هم lazy است — صبر کن بانک بیاید
   await screen.findByText("⭐ بانک فلش‌کارت‌های منتخب");
@@ -47,10 +48,10 @@ describe("Curated flashcard packs (منتخب) — مبحث‌محور", () => {
     render(<App />);
     await completeOnboarding();
     // نمونه‌های پزشکی را بارگذاری کن تا پک به مبحث واقعی وصل شود
-    fireEvent.click(screen.getAllByText("برنامه")[0]);
+    await openTab(/📅برنامه/);
     fireEvent.click(await screen.findByText("دروس"));
     fireEvent.click(await screen.findByText("📚 افزودن / به‌روزرسانی نمونه‌های پزشکی"));
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
 
     // بانک منتخب‌ها با نامِ ذخیره‌شده در پک دیده می‌شود

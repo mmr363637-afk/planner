@@ -14,7 +14,9 @@ import {
   fetchRemoteUpdatedAt,
   getSupabaseClient,
   getSupabaseConfig,
+  isNetworkErrorText,
   isSupabaseConfigured,
+  NETWORK_ERROR_FA,
   pullStateFromCloud,
   pushStateToCloud,
   type RemoteSnapshot,
@@ -121,7 +123,8 @@ export default function AccountCard() {
     try {
       await fn();
     } catch (e) {
-      if (mounted.current) setMsg({ text: e instanceof Error ? e.message : "خطایی رخ داد.", error: true });
+      const raw = e instanceof Error ? e.message : "خطایی رخ داد.";
+      if (mounted.current) setMsg({ text: isNetworkErrorText(raw) ? NETWORK_ERROR_FA : raw, error: true });
     } finally {
       if (mounted.current) setBusy(false);
     }

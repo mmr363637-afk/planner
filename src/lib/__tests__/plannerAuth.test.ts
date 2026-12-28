@@ -10,6 +10,8 @@ import {
   phoneOfUser,
   phoneToEmail,
   signInWithPhone,
+  getAccountSnapshot,
+  initPlannerAccount,
 } from "../plannerAuth";
 import type { StudySession } from "../../types";
 
@@ -96,6 +98,58 @@ describe("signInWithPhone with a fake client", () => {
     signInWithPassword.mockClear();
     await expect(signInWithPhone(sb, "123", "secret6")).rejects.toThrow(/شماره تلفن معتبر نیست/);
     expect(signInWithPassword).not.toHaveBeenCalled();
+  });
+});
+
+describe("ورود روی شبکه‌ی کند هنگ نمی‌کند (نشست فوری، پروفایل پس‌زمینه)", () => {
+  const phoneUser = {
+    id: "u-phone",
+    email: "09123456789@phone.planner.app",
+    user_metadata: { phone_norm: "09123456789", display_name: "مهدی" },
+  } as unknown as User;
+
+  function fakeSb(maybeSingle: () => Promise<unknown>) {
+    return {
+      auth: {
+        getSession: async () => ({ data: { session: { user: phoneUser } } }),
+        onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => undefined } } }),
+      },
+      from: () => ({
+        select: () => ({ eq: () => ({ maybeSingle }) }),
+        insert: () => ({ select: () => ({ maybeSingle }) }),
+      }),
+    } as unknown as SupabaseClient;
+  }
+
+  const flush = async () => {
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+  };
+
+  it("حتی وقتی پروفایلِ سرور هیچ‌وقت جواب نمی‌دهد، وضعیت «واردشده» فوری ست می‌شود", async () => {
+    const sb = fakeSb(() => new Promise(() => undefined));
+    initPlannerAccount(sb);
+    await flush();
+    const snap = getAccountSnapshot();
+    expect(snap.status).toBe("phone");
+    expect(snap.userId).toBe("u-phone");
+    expect(snap.phoneNorm).toBe("09123456789");
+    expect(snap.displayName).toBe("مهدی");
+  });
+
+  it("خطای خامِ Failed to fetch به پیامِ فارسیِ شبکه تبدیل می‌شود", async () => {
+    const sb = {
+      auth: {
+        signInWithPassword: async () => ({
+          data: { user: null, session: null },
+          error: { message: "Failed to fetch", code: "fetch_error" },
+        }),
+        getSession: async () => ({ data: { session: null } }),
+      },
+      from: () => {
+        throw new Error("from() نباید صدا زده شود");
+      },
+    } as unknown as SupabaseClient;
+    await expect(signInWithPhone(sb, "09123456789", "secret6")).rejects.toThrow(/اتصال به سرور برقرار نشد/);
   });
 });
 

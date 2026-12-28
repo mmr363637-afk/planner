@@ -29,7 +29,7 @@ export default function QuickAddFab() {
   };
   return (
     <>
-      <div className="no-print fixed bottom-20 inset-x-0 z-40 pointer-events-none">
+      <div className="no-print fixed bottom-5 inset-x-0 z-40 pointer-events-none">
         <div className="max-w-xl mx-auto px-4 flex justify-end">
           <div className="pointer-events-auto flex flex-col items-end gap-2">
             {open && (

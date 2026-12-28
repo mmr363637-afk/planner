@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, configure, render, screen, fireEvent } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 
 afterEach(cleanup);
@@ -24,7 +25,7 @@ describe("App smoke", () => {
     expect(screen.getByText("کارهای امروز")).toBeTruthy();
     await completeOnboarding();
 
-    fireEvent.click(screen.getAllByText("برنامه")[0]);
+    await openTab(/📅برنامه/);
     fireEvent.click(await screen.findByText("دروس"));
     fireEvent.click(await screen.findByText("📚 افزودن / به‌روزرسانی نمونه‌های پزشکی"));
     expect(screen.getByText("عفونی")).toBeTruthy();
@@ -43,7 +44,7 @@ describe("App smoke", () => {
     expect(saved.plans.length).toBe(1);
     expect(saved.tasks.length).toBeGreaterThan(0);
 
-    fireEvent.click(screen.getAllByText("مطالعه")[0]);
+    await openTab(/⏱️مطالعه/);
     fireEvent.click(await screen.findByText("اندوکاردیت عفونی"));
     fireEvent.click(await screen.findByRole("button", { name: /شروع مطالعه/ }));
     expect(await screen.findByText("در حال مطالعه")).toBeTruthy();
@@ -58,10 +59,10 @@ describe("App smoke", () => {
     expect(after.achievements.some((a: { id: string }) => a.id === "first_session")).toBe(true);
 
     fireEvent.click(screen.getByText("بازگشت به خانه"));
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     expect(await screen.findByText("🟢 آینده")).toBeTruthy();
 
-    fireEvent.click(screen.getAllByText("آمار")[0]);
+    await openTab(/📊آمار/);
     expect(await screen.findByText("مطالعه در ۷ روز اخیر")).toBeTruthy();
     fireEvent.click(screen.getByTitle("تنظیمات"));
     expect(await screen.findByText("پومودورو")).toBeTruthy();
@@ -73,7 +74,7 @@ describe("App smoke", () => {
     await completeOnboarding();
 
     // Navigate to the exams tab via the bottom navigation.
-    fireEvent.click(screen.getAllByText("امتحانات")[0]);
+    await openTab(/📝امتحانات/);
     expect(await screen.findByText(/افزودن امتحان در/)).toBeTruthy();
 
     // Open the add-exam modal and create an exam.
@@ -87,7 +88,7 @@ describe("App smoke", () => {
     expect(screen.getAllByText("ریاضی").length).toBeGreaterThan(0);
 
     // Back on the home page the upcoming-exam countdown is shown.
-    fireEvent.click(screen.getAllByText("خانه")[0]);
+    await openTab(/🏠خانه/);
     expect(screen.getByText("امتحانات پیش‌رو")).toBeTruthy();
     expect(screen.getByText("ریاضی")).toBeTruthy();
   });
