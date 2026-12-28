@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "../store";
 import { Button, Card } from "./ui";
+import FileTransferBox from "./FileTransferBox";
 import {
   listDriveBackups,
   type DriveBackupVersion,
@@ -137,6 +138,7 @@ export default function GoogleDriveSyncCard() {
       </div>
 
       <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/60 flex flex-col gap-2.5">
+        <FileTransferBox />
         {isConnected && (
           <div className="flex items-center justify-between text-xs">
             <span className="text-[11px] text-slate-400">اعتبار نشست: تا حدود یک ساعت آینده</span>

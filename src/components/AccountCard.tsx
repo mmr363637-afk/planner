@@ -38,6 +38,7 @@ import {
 } from "../lib/plannerAuth";
 import { formatJalaliLong, toDateKey, toFa } from "../lib/jalali";
 import AdminPanel from "./AdminPanel";
+import FileTransferBox from "./FileTransferBox";
 import { cn } from "../utils/cn";
 
 function fullDate(ms: number | null | undefined): string {
@@ -368,6 +369,7 @@ export default function AccountCard() {
         <Button variant="primary" size="lg" disabled={busy || account.banned} onClick={() => guard(handleBackup)} className="w-full">
           {busy ? "در حال ذخیره…" : needsAttach ? "📎 اتصال داده‌های این دستگاه به حساب" : "💾 پشتیبان‌گیری در سوپابیس"}
         </Button>
+        <FileTransferBox />
         <div className="flex gap-2">
           <Button
             variant="secondary"
