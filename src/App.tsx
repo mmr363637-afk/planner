@@ -1,6 +1,6 @@
 import { syncScope } from "./lib/supabaseSync";
 import { getSyncStatus, setSyncStatus } from "./lib/syncStatus";
-import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from "react";
 import { StoreProvider, ToastProvider, useLookups, useStore, useToasts } from "./store";
 import { AmbientProvider } from "./ambient";
 import { NavContext, useNav, type NavState, type OpenTarget, type PlanSubTab, type Tab } from "./nav";
@@ -57,6 +57,9 @@ import { reviewLoad } from "./lib/srs";
 import { classifyCards } from "./lib/sm2";
 import { cn } from "./utils/cn";
 import { acceptedRevisionSettings, ensureSyncIdentity, getSupabaseClient, getSupabaseConfig, isSupabaseConfigured, pushStateToCloud, shouldAutoConnect } from "./lib/supabaseSync";
+import AuthModalHost from "./components/AuthModal";
+import { openAuthGate } from "./lib/appEvents";
+import { aggregateDailySeconds, getAccountSnapshot, initPlannerAccount, reportDailyStudy, subscribeAccount } from "./lib/plannerAuth";
 import type { ActiveSession, AppState, PomodoroSettings } from "./types";
 
 const TABS: { id: Tab; label: string; icon: () => ReactElement }[] = [
@@ -375,6 +378,85 @@ function useSupabaseAutoSync() {
   },[state,cfgKey,networkTick,updateSettings]);
 }
 
+/** راه‌اندازی شنونده‌ی حساب تلفنی (فقط اگر سوپابیس پیکربندی شده باشد). ورود هرگز داده‌ی محلی را دست نمی‌زند. */
+function usePlannerAccountInit() {
+  const { state } = useStore();
+  const cfgKey = `${getSupabaseConfig(state.settings).url}|${getSupabaseConfig(state.settings).anonKey}`;
+  useEffect(() => {
+    if (!shouldAutoConnect() || !isSupabaseConfigured(state.settings)) return;
+    initPlannerAccount(getSupabaseClient(getSupabaseConfig(state.settings)));
+    // cfgKey تغییر پیکربندی را می‌گیرد؛ settings آبجکت هر رندر عوض می‌شود و نباید effect را صدا کند
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cfgKey]);
+}
+
+/** گزارش خودکار مجموع مطالعه‌ی روزانه برای رتبه‌بندی — فقط وقتی با حساب تلفنی وارد شده‌ایم */
+function useStudyReporting() {
+  const { state } = useStore();
+  const account = useSyncExternalStore(subscribeAccount, getAccountSnapshot, getAccountSnapshot);
+  const sessionsRef = useRef(state.sessions);
+  sessionsRef.current = state.sessions;
+  const settingsRef = useRef(state.settings);
+  settingsRef.current = state.settings;
+  const lastReportedRef = useRef("");
+  useEffect(() => {
+    if (account.status !== "phone" || account.banned) return;
+    if (!shouldAutoConnect() || !isSupabaseConfigured(settingsRef.current)) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      if (cancelled) return;
+      try {
+        const sb = getSupabaseClient(getSupabaseConfig(settingsRef.current));
+        const recent = sessionsRef.current.filter((s) => Date.now() - s.startedAt < 21 * 24 * 3600_000);
+        const fingerprint = JSON.stringify(aggregateDailySeconds(recent));
+        if (fingerprint === lastReportedRef.current) return;
+        await reportDailyStudy(sb, recent);
+        lastReportedRef.current = fingerprint;
+      } catch {
+        /* گزارش رتبه‌بندی هرگز نباید اپ را متوقف کند */
+      }
+    }, 8000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [account.status, account.userId, account.banned, state.sessions, state.settings]);
+}
+
+/** آیکون حساب در هدر: مهمان ← ورود شناور؛ واردشده ← تنظیمات */
+function AccountChip({ onOpenSettings }: { onOpenSettings: () => void }) {
+  const account = useSyncExternalStore(subscribeAccount, getAccountSnapshot, getAccountSnapshot);
+  if (account.status === "phone") {
+    const initial = (account.displayName ?? "ک").trim().charAt(0) || "ک";
+    return (
+      <button
+        type="button"
+        onClick={onOpenSettings}
+        title={account.banned ? "حساب کاربری (مسدود)" : `حساب کاربری: ${account.displayName ?? ""}`}
+        aria-label="حساب کاربری"
+        className={`w-9 h-9 shrink-0 rounded-full inline-flex items-center justify-center text-white text-sm font-black shadow-sm bg-gradient-to-br from-teal-400 via-emerald-500 to-violet-600 ring-2 ${account.banned ? "ring-rose-400" : "ring-white/50 dark:ring-white/15"}`}
+      >
+        {initial}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => openAuthGate()}
+      title="ورود با شماره تلفن"
+      aria-label="ورود با شماره تلفن"
+      className="w-9 h-9 shrink-0 rounded-full inline-flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+    >
+      <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" />
+        <path d="M4 21c1.2-3.6 4.2-5.4 8-5.4s6.8 1.8 8 5.4" />
+      </svg>
+    </button>
+  );
+}
+
 /**
  * آیا بین دو وضعیت تغییر «معناداری» هست که ارزش push داشته باشد؟
  * ⚡ مقایسه‌ی ارجاعیِ سطح-کلید (کلکسیون‌ها immutable آپدیت می‌شوند) تا اثرِ هر تغییر state،
@@ -560,6 +642,8 @@ function Shell() {
   usePomodoroWatcher();
   useDailyReminders();
   useSupabaseAutoSync();
+  usePlannerAccountInit();
+  useStudyReporting();
   const { updateReady, applyUpdate } = useSwUpdate();
 
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -686,6 +770,7 @@ function Shell() {
               </div>
             )}
             <div className="flex items-center gap-1 shrink-0">
+              <AccountChip onOpenSettings={() => go("settings")} />
               <AiAssistantTrigger />
               {nav.tab !== "settings" && <SearchTrigger />}
               {/* ☰ همهٔ امکانات — جای یک‌جایِ ویژگی‌هایی که «گوشه» افتاده بودند */}
@@ -798,6 +883,7 @@ function Shell() {
 
         {/* یک دستیار مشترک برای همهٔ بخش‌ها؛ پنل گفت‌وگو فقط هنگام نیاز لود می‌شود */}
         <AiAssistant />
+        <AuthModalHost />
 
         {/* راهنمای میان‌بُرهای صفحه‌کلید (؟) */}
         <ShortcutsHelpModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />

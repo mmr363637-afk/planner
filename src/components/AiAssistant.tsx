@@ -2,6 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState, useSyncExternalStore 
 import { aiConfigured, subscribeAiConfig } from "../lib/ai";
 import { cn } from "../utils/cn";
 import { Modal } from "./ui";
+import { useStore } from "../store";
+import { openAuthGate } from "../lib/appEvents";
+import { getAccountSnapshot } from "../lib/plannerAuth";
+import { isSupabaseConfigured, shouldAutoConnect } from "../lib/supabaseSync";
 
 const OPEN_EVENT = "sp:open-ai-assistant";
 const AiAssistantDialog = lazy(() => import("./AiAssistantDialog"));
@@ -35,14 +39,24 @@ export function AiAssistantTrigger() {
 
 /** Mounted once in Shell, outside the sticky header's stacking context. */
 export default function AiAssistant() {
+  const { state, toast } = useStore();
   const [open, setOpen] = useState(false);
   const [openedOnce, setOpenedOnce] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   useEffect(() => {
-    const show = () => { setOpenedOnce(true); setOpen(true); };
+    const show = () => {
+      // دستیار هوشمند امکان تخصصی است: با حساب تلفنی باز می‌شود (امکانات پایه آزادند).
+      // فقط وقتی قطعاً مهمانیم قفل می‌کنیم تا در شروع کار یا تست‌ها مزاحم نباشد.
+      if (shouldAutoConnect() && isSupabaseConfigured(state.settings) && getAccountSnapshot().status === "guest") {
+        openAuthGate();
+        toast("برای استفاده از دستیار هوشمند با شماره تلفنت وارد شو 🔐", "📱");
+        return;
+      }
+      setOpenedOnce(true); setOpen(true);
+    };
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
-  }, []);
+  }, [state.settings, toast]);
   if (!openedOnce) return null;
   return (
     <Suspense fallback={<Modal open={open} title="🤖 دستیار هوشمند" onClose={close}><p role="status" className="text-sm text-slate-500 py-6 text-center">در حال آماده‌سازی دستیار…</p></Modal>}>

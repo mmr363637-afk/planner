@@ -166,7 +166,7 @@ export function PriorityDot({ priority }: { priority: "low" | "medium" | "high" 
   return <span className={cn("inline-block w-2 h-2 rounded-full", colors[priority])} />;
 }
 
-export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode }) {
+export function Modal({ open, onClose, title, children, footer, panelClassName }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode; panelClassName?: string }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   const titleId = useId();
@@ -195,7 +195,7 @@ export function Modal({ open, onClose, title, children, footer }: { open: boolea
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-fade" onClick={onClose} />
-      <div ref={dialogRef} data-planner-dialog role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "گفت‌وگو"} tabIndex={-1} className="relative w-full sm:max-w-md max-h-[92vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up">
+      <div ref={dialogRef} data-planner-dialog role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "گفت‌وگو"} tabIndex={-1} className={cn("relative w-full sm:max-w-md max-h-[92vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up", panelClassName)}>
         <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mt-3" />
         {title && (
           <div className="px-5 pt-4 pb-2 flex items-center justify-between">

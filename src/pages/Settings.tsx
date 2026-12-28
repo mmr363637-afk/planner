@@ -9,6 +9,7 @@ import { AiAssistantCard, SrsAlgorithmRow, UsageReportCard, WebPushCard } from "
 import { LevelSlider } from "../components/ambient";
 import GoogleDriveSyncCard from "../components/GoogleDriveSyncCard";
 import SupabaseSyncCard from "../components/SupabaseSyncCard";
+import AccountCard from "../components/AccountCard";
 import { AMBIENT_SOUNDS } from "../lib/ambientMeta";
 import { buildICS, downloadICS, eventsFromState } from "../lib/calendar";
 import QrTransfer from "../components/QrTransfer";
@@ -826,6 +827,9 @@ export default function SettingsPage() {
           </div>
         )}
       </Card>
+
+      {/* حساب کاربری با شماره تلفن — ورود شناور، پشتیبان روی حساب، کد تخفیف و پنل مدیریت */}
+      <AccountCard />
 
       {/* همگام‌سازی ابری — گوگل درایو (پیش‌فرض) یا Supabase */}
       <div className="mb-2">

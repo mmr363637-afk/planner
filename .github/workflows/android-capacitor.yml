@@ -175,6 +175,15 @@ jobs:
           cp "$SRC" "$OUT"
           echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
           ls -lh "$OUT"
+          # AAB برای انتشار در Google Play (فقط حالت release با امضای دائمی؛ APK برای بازار/مایکت و نصب مستقیم)
+          if [ "$APK_MODE" = "release" ]; then
+            cd android
+            ./gradlew bundleRelease --no-daemon 2>&1 | tee "$GITHUB_WORKSPACE/gradle-bundle.log"
+            AAB_OUT="$GITHUB_WORKSPACE/build/android/planner-${APK_VERSION}-capacitor-release.aab"
+            cp app/build/outputs/bundle/release/app-release.aab "$AAB_OUT"
+            echo "AAB_FILE=$AAB_OUT" >> "$GITHUB_ENV"
+            ls -lh "$AAB_OUT"
+          fi
 
       - name: خلاصهٔ اجرا
         run: |
@@ -203,4 +212,6 @@ jobs:
         with:
           tag_name: v${{ env.APK_VERSION }}
           name: نسخهٔ ${{ env.APK_VERSION }}
-          files: ${{ env.APK_FILE }}
+          files: |
+            ${{ env.APK_FILE }}
+            ${{ env.AAB_FILE }}
