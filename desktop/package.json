@@ -28,17 +28,19 @@
         "portable",
         "nsis"
       ],
-      "artifactName": "planner-${version}-windows-${target}.${ext}"
+      "artifactName": "planner-${version}-windows.${ext}",
+      "icon": "build/icon.ico"
     },
     "portable": {
-      "artifactName": "planner-${version}-windows-portable.exe"
+      "artifactName": "planner-${version}-windows-portable.${ext}"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
-      "shortcutName": "برنامه‌ریز مطالعه"
+      "shortcutName": "برنامه‌ریز مطالعه",
+      "artifactName": "planner-${version}-windows-setup.${ext}"
     }
   }
 }

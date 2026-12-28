@@ -322,6 +322,14 @@ async function applySession(sb: SupabaseClient, user: User | null): Promise<void
     return;
   }
   const phone = phoneOfUser(user);
+  const email = (user.email ?? "").toLowerCase();
+  if (!phone && !user.is_anonymous && email.endsWith("@umsa.ir")) {
+    // نشستِ سایت UMSA (پروژه‌ی مشترک) — حساب برنامه‌ریز نیست؛ پاکش کن و مهمان شو
+    // تا سینک هرگز زیر شناسه‌ی اشتباه نرود. (با کلید ذخیره‌ی اختصاصی عملاً پیش نمی‌آید؛ دفاع دوم است.)
+    try { await sb.auth.signOut(); } catch { /* بی‌صدا */ }
+    setSnapshot({ status: "guest", userId: null, phoneNorm: null, displayName: null, role: null, plan: "free", premiumUntil: null, banned: false, banReason: null });
+    return;
+  }
   if (!phone) {
     // نشست ناشناس قدیمی (سینک ابری قبلی) — دست‌نخورده می‌ماند؛ حساب تلفنی جداست
     setSnapshot({ status: "anon", userId: user.id, phoneNorm: null, displayName: null, role: null, plan: "free", premiumUntil: null, banned: false, banReason: null });
