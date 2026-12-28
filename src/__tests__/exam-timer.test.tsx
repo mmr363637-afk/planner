@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { addDays, todayKey } from "../lib/jalali";
 
@@ -35,7 +36,7 @@ describe("ساعت امتحان", () => {
     localStorage.clear();
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("امتحانات")[0]);
+    await openTab(/📝امتحانات/);
     fireEvent.click(await screen.findByText(/افزودن امتحان در/));
     fireEvent.change(screen.getByPlaceholderText("مثلاً فیزیولوژی"), { target: { value: "ریاضی" } });
     // ساعت‌های آماده برای انتخاب سریع
@@ -54,7 +55,7 @@ describe("ساعت امتحان", () => {
     seedExam();
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("امتحانات")[0]);
+    await openTab(/📝امتحانات/);
     fireEvent.click((await screen.findAllByText("فیزیولوژی"))[0]);
     expect(screen.getByDisplayValue("08:30")).toBeTruthy();
 
@@ -68,7 +69,7 @@ describe("ساعت امتحان", () => {
     seedExam();
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("امتحانات")[0]);
+    await openTab(/📝امتحانات/);
     fireEvent.click((await screen.findAllByText("فیزیولوژی"))[0]);
     fireEvent.change(screen.getByDisplayValue("08:30"), { target: { value: "10:15" } });
     fireEvent.click(screen.getByRole("button", { name: "ذخیره" }));
@@ -101,7 +102,7 @@ describe("تایمر شمارش معکوس در صفحه اصلی", () => {
     fireEvent.click(toggle);
     expect(savedState().settings.examTimer.enabled).toBe(false);
 
-    fireEvent.click(screen.getAllByText("خانه")[0]);
+    await openTab(/🏠خانه/);
     expect(screen.queryByText("تا امتحان «فیزیولوژی»")).toBeNull();
     // ولی خودِ امتحان سر جایش می‌ماند
     expect(screen.getByText("امتحانات پیش‌رو")).toBeTruthy();
@@ -116,7 +117,7 @@ describe("تایمر شمارش معکوس در صفحه اصلی", () => {
     fireEvent.click(await screen.findByRole("switch", { name: "نمایش ساعت امتحان" }));
     expect(savedState().settings.examTimer.showTime).toBe(false);
 
-    fireEvent.click(screen.getAllByText("خانه")[0]);
+    await openTab(/🏠خانه/);
     expect(screen.queryAllByText(/۰۸:۳۰/)).toHaveLength(0);
   });
 

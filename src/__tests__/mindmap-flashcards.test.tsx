@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { readdirSync } from "node:fs";
 import { ensureCuratedPacks, findCuratedCardFor, getCuratedPacks } from "../lib/curatedPacks";
@@ -55,7 +56,7 @@ function seedSessionCards() {
 }
 
 async function openDeckSession() {
-  fireEvent.click(screen.getAllByText("مرور")[0]);
+  await openTab(/🔁مرور/);
   fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
   fireEvent.click(await screen.findByRole("button", { name: /مرور این مبحث/ }));
 }
@@ -185,7 +186,7 @@ describe("افزودن کارت منتخب — انتقال مایندمپ و ق
     fireEvent.click(screen.getByText("بعدی"));
     fireEvent.click(screen.getByText("🚀 بساز و شروع کن"));
     fireEvent.click(screen.getByText("فعلاً خودم می‌گردم"));
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
     await screen.findByText("⭐ بانک فلش‌کارت‌های منتخب");
 
@@ -227,7 +228,7 @@ describe("تکمیل خودکار کارتِ منتخبِ قبلاً واردش�
       }),
     );
     render(<App />);
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
 
     await waitFor(() => {
@@ -275,7 +276,7 @@ describe("دکمهٔ مایندمپ در جلسهٔ واقعی (خودکار/چ�
   it("در حالت هوشمند (خودکار) بعد از انتخاب گزینهٔ درست دکمهٔ مایندمپ می‌آید", async () => {
     const { src } = seedRealCard({ withMindmaps: true });
     render(<App />);
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
     fireEvent.click(await screen.findByRole("button", { name: /🎯 آزمون/ }));
     fireEvent.click(await screen.findByRole("button", { name: /هوشمند بر اساس محتوا/ }));
@@ -378,7 +379,7 @@ describe("افزودن کارت منتخب ← سؤال چهارگزینه‌ا�
     fireEvent.click(screen.getByText("بعدی"));
     fireEvent.click(screen.getByText("🚀 بساز و شروع کن"));
     fireEvent.click(screen.getByText("فعلاً خودم می‌گردم"));
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
     await screen.findByText("⭐ بانک فلش‌کارت‌های منتخب");
 

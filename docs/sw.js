@@ -41,7 +41,7 @@
 // v31: planner 1.28.0 — مجموعهٔ تازهٔ Flashcards/ با مایندمپ‌های مرتبط؛ تصاویر
 //      /mindmaps/ عمداً هیچ‌وقت در کشِ سرویس‌ورکر نمی‌مانند (فقط با درخواست کاربر لود
 //      و با رفتن به کارت بعد از حافظهٔ موقت آزاد می‌شوند — مثل /qbank/).
-const CACHE = "study-planner-v40";
+const CACHE = "study-planner-v41";
 const BASE = self.registration.scope;
 const appUrl = (path = "") => new URL(path, BASE).href;
 const CORE = [
@@ -199,22 +199,54 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
-        const cached = await cache.match(request);
-        if (cached) {
+        const key = url.href;
+        let full = await cache.match(key);
+        if (!full) {
+          // پخش‌کننده معمولاً با Range درخواست می‌دهد و پاسخِ 206 را نمی‌شود کش کرد.
+          // فایلِ کامل (بدونِ Range) را یک‌بار می‌گیریم و کش می‌کنیم تا پخشِ آفلاینِ
+          // بعدی از کش بیاید؛ این برشِ Range از همان نسخه‌ی کامل سرو می‌شود.
+          const fresh = await fetch(key);
+          if (!fresh || fresh.status !== 200) return fresh;
+          event.waitUntil(cache.put(key, fresh.clone()).catch(() => {}));
+          full = fresh;
+        } else {
           // تازه‌سازی بی‌صدا برای پخشِ بعدی؛ خطا مهم نیست
           event.waitUntil(
-            fetch(request)
-              .then((r) => (r && r.status === 200 ? cache.put(request, r.clone()) : null))
+            fetch(key)
+              .then((r) => (r && r.status === 200 ? cache.put(key, r.clone()) : null))
               .catch(() => null),
           );
-          return cached;
         }
-        // درخواستِ رنج (range) را دست نزن؛ پخش‌کننده خودش از شبکه می‌گیرد و
-        // پاسخِ کامل را برای بارِ بعد کنار می‌گذاریم.
-        if (request.headers.has("range")) return fetch(request);
-        const fresh = await fetch(request);
-        if (fresh && fresh.status === 200) event.waitUntil(cache.put(request, fresh.clone()).catch(() => {}));
-        return fresh;
+        const range = request.headers.get("range");
+        if (!range) return full;
+        const m = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+        // رنجِ چندبخشی یا نامفهوم: نسخه‌ی کامل را بده (پخش‌کننده خودش کنار می‌آید)
+        if (!m || (m[1] === "" && m[2] === "")) return full;
+        const buf = await full.arrayBuffer();
+        const size = buf.byteLength;
+        let sliceStart, sliceEnd;
+        if (m[1] === "") {
+          const suffix = Number(m[2]);
+          if (!Number.isFinite(suffix) || suffix <= 0) return full;
+          sliceStart = Math.max(0, size - suffix);
+          sliceEnd = size - 1;
+        } else {
+          sliceStart = Number(m[1]);
+          sliceEnd = m[2] === "" ? size - 1 : Math.min(Number(m[2]), size - 1);
+        }
+        if (sliceStart > sliceEnd || sliceStart >= size) {
+          return new Response(null, {
+            status: 416,
+            headers: { "Content-Range": `bytes */${size}`, "Accept-Ranges": "bytes" },
+          });
+        }
+        const headers = new Headers();
+        const ct = full.headers.get("Content-Type");
+        if (ct) headers.set("Content-Type", ct);
+        headers.set("Content-Range", `bytes ${sliceStart}-${sliceEnd}/${size}`);
+        headers.set("Accept-Ranges", "bytes");
+        headers.set("Content-Length", String(sliceEnd - sliceStart + 1));
+        return new Response(buf.slice(sliceStart, sliceEnd + 1), { status: 206, statusText: "Partial Content", headers });
       })(),
     );
     return;

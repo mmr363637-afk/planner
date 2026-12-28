@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { STORAGE_KEY } from "../lib/persist";
 import { todayKey } from "../lib/jalali";
@@ -40,7 +41,7 @@ const q = (over: Record<string, unknown> = {}) => ({
 });
 
 async function openBank() {
-  fireEvent.click(screen.getAllByText("مرور")[0]);
+  await openTab(/🔁مرور/);
   fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
   fireEvent.click(await screen.findByRole("button", { name: "🗂 همه‌ی کارت‌ها" }));
   // ردیفِ گزینه‌ها حالا پشتِ ☰ است: اول بازش کن، بعد «🧠 سؤال‌ها»

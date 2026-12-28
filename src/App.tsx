@@ -44,7 +44,7 @@ function PageSkeleton() {
     </div>
   );
 }
-import { beep, initNativeNotifications, isNativeApp, notify, refreshNotificationPermission, syncNativeSchedules, type NativeScheduleItem } from "./lib/notify";
+import { beep, initNativeNotifications, isNativeApp, isNativeShell, notify, refreshNotificationPermission, syncNativeSchedules, type NativeScheduleItem } from "./lib/notify";
 import { applyAccentColor } from "./lib/accent";
 import { syncStatusBarTheme } from "./lib/statusBar";
 import { applyThemePack, themePackBackground } from "./lib/themePacks";
@@ -70,6 +70,17 @@ const TABS: { id: Tab; label: string; icon: () => ReactElement }[] = [
   { id: "stats", label: "آمار", icon: ChartIcon },
   { id: "exams", label: "امتحانات", icon: ExamIcon },
 ];
+
+/** معادلِ متنیِ آیکونِ تب‌ها برای منوی ☰ (آیتم‌های منو رشته‌ای‌اند) */
+const TAB_EMOJI: Record<Tab, string> = {
+  home: "🏠",
+  plan: "📅",
+  study: "⏱️",
+  reviews: "🔁",
+  stats: "📊",
+  exams: "📝",
+  settings: "⚙️",
+};
 
 function useTheme() {
   const { state } = useStore();
@@ -489,6 +500,9 @@ export function needsPush(a: AppState, b: AppState): boolean {
 function useSwUpdate() {
   const [updateReady, setUpdateReady] = useState(false);
   useEffect(() => {
+    // اپ بومی/دسکتاپ: کد داخلِ باینری است؛ بنرِ «نسخه‌ی جدید» و چکِ آپدیتِ وب معنا ندارد
+    // (قبلاً در اندروید مثلِ سایت پیامِ به‌روز کنید می‌آمد و برای کارکردن فیلترشکن می‌خواست)
+    if (isNativeShell()) return;
     if (!("serviceWorker" in navigator)) return;
     let cancelled = false;
     const watch = async () => {
@@ -699,8 +713,20 @@ function Shell() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const moreSections: MoreMenuSection[] = useMemo(
-    () =>
-      MORE_MENU_LAYOUT.map((section) => ({
+    () => [
+      {
+        id: "main",
+        title: "🧭 بخش‌های اصلی",
+        items: TABS.map((t) => ({
+          id: `tab-${t.id}`,
+          label: t.label,
+          icon: TAB_EMOJI[t.id],
+          active: nav.tab === t.id,
+          badge: t.id === "reviews" ? reviewsBadgeCount : undefined,
+          onClick: () => go(t.id),
+        })),
+      },
+      ...MORE_MENU_LAYOUT.map((section) => ({
         id: section.id,
         title: section.title,
         items: section.items.map((item) => {
@@ -751,7 +777,8 @@ function Shell() {
           }
         }),
       })).filter((section) => section.items.length > 0),
-    [go, nav.tab],
+    ],
+    [go, nav.tab, reviewsBadgeCount],
   );
 
   return (
@@ -761,22 +788,24 @@ function Shell() {
         {/* Top bar */}
         <header className="no-print sticky top-0 z-40 pt-[env(safe-area-inset-top)] bg-slate-50/70 dark:bg-slate-950/60 backdrop-blur-xl saturate-150 border-b border-slate-200/50 dark:border-white/10 shadow-[0_12px_40px_-18px_rgba(2,6,23,0.5)]">
           <div className="max-w-xl lg:max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
-            {nav.tab === "settings" ? (
-              <IconButton onClick={() => go("home")} title="بازگشت">
-                <ChevronIcon dir="right" />
-              </IconButton>
-            ) : (
-              <div className="flex items-center gap-2 min-w-0">
-                <div className="w-9 h-9 shrink-0 rounded-2xl bg-gradient-to-br from-teal-400 via-teal-600 to-violet-600 text-white flex items-center justify-center font-black text-base shadow-[0_10px_24px_-8px_var(--acc-500)] ring-1 ring-white/40 dark:ring-white/20">م</div>
-                <span className="font-extrabold truncate text-slate-800 dark:text-slate-50">برنامه‌ریز مطالعه</span>
-              </div>
-            )}
+            <div className="flex items-center gap-1 min-w-0">
+              {/* ☰ همهٔ امکانات — حالا بخش‌های اصلی هم این‌جاست (نوار پایین حذف شد) */}
+              <MoreMenuButton onClick={() => setMoreOpen(true)} />
+              {nav.tab === "settings" ? (
+                <IconButton onClick={() => go("home")} title="بازگشت">
+                  <ChevronIcon dir="right" />
+                </IconButton>
+              ) : (
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="w-9 h-9 shrink-0 rounded-2xl bg-gradient-to-br from-teal-400 via-teal-600 to-violet-600 text-white flex items-center justify-center font-black text-base shadow-[0_10px_24px_-8px_var(--acc-500)] ring-1 ring-white/40 dark:ring-white/20">م</div>
+                  <span className="font-extrabold truncate text-slate-800 dark:text-slate-50">برنامه‌ریز مطالعه</span>
+                </div>
+              )}
+            </div>
             <div className="flex items-center gap-1 shrink-0">
               <AccountChip onOpenSettings={() => go("settings")} />
               <AiAssistantTrigger />
               {nav.tab !== "settings" && <SearchTrigger />}
-              {/* ☰ همهٔ امکانات — جای یک‌جایِ ویژگی‌هایی که «گوشه» افتاده بودند */}
-              <MoreMenuButton onClick={() => setMoreOpen(true)} />
               {nav.tab !== "settings" && <AmbientTrigger />}
               {nav.tab !== "settings" && (
                 <IconButton onClick={() => go("settings")} title="تنظیمات">
@@ -815,7 +844,7 @@ function Shell() {
           <hr style={{ marginTop: 8, borderColor: "#cbd5e1" }} />
         </div>
 
-        <main key={nav.tab} className="animate-rise max-w-xl lg:max-w-4xl mx-auto px-4 pt-4 pb-36">
+        <main key={nav.tab} className="animate-rise max-w-xl lg:max-w-4xl mx-auto px-4 pt-4 pb-10">
           {/* مرز خطا: کرشِ یک تب، بقیه‌ی اپ (ناوبری، بنر جلسه) را از کار نمی‌اندازد */}
           <ErrorBoundary key={nav.tab} tabName={tabName} onHome={() => go("home")} onBackup={emergencyBackup}>
             {nav.tab === "home" && <HomePage />}
@@ -832,32 +861,14 @@ function Shell() {
           </ErrorBoundary>
         </main>
 
-        {/* Bottom navigation */}
-        <nav className="no-print fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pointer-events-none">
-          <div className="pointer-events-auto max-w-xl mx-auto grid grid-cols-6 h-16 rounded-[1.75rem] bg-white/80 dark:bg-slate-900/75 backdrop-blur-2xl saturate-150 border border-slate-200/70 dark:border-white/10 shadow-[0_20px_50px_-14px_rgba(2,6,23,0.5)] ring-1 ring-white/50 dark:ring-white/5">
-            {TABS.map((t) => {
-              const active = nav.tab === t.id;
-              const Icon = t.icon;
-                  const badge = t.id === "reviews" ? reviewsBadgeCount : 0;
-              return (
-                <button key={t.id} type="button" onClick={() => go(t.id)} className={cn("relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors", active ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500")}>
-                  <span className={cn("px-4 py-0.5 rounded-full transition-colors", active && "bg-gradient-to-l from-teal-500/15 to-violet-500/15 ring-1 ring-teal-500/30 dark:ring-teal-400/30")}>
-                    <Icon />
-                  </span>
-                  <span className={cn(active && "font-bold")}>{t.label}</span>
-                  {badge > 0 && <span className="absolute top-2 right-1/2 translate-x-4 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center">{badge > 9 ? "۹+" : badge.toLocaleString("fa-IR")}</span>}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
+        {/* ناوبری اصلی داخل منوی ☰ بالای صفحه است؛ نوار پایینِ ثابت روی ماژول‌های صفحه می‌افتاد */}
 
         {/* دکمه‌ی شناور افزودن سریع — همه‌جا به‌جز تنظیمات */}
         {nav.tab !== "settings" && <QuickAddFab />}
 
         {/* نوار بازگردانی آخرین حذف (Undo) */}
         {lastDeleted && (
-          <div className="no-print fixed bottom-36 inset-x-0 z-50 flex justify-center px-4">
+          <div className="no-print fixed bottom-24 inset-x-0 z-50 flex justify-center px-4">
             <div className="animate-slide-up bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-sm pl-2 pr-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-3">
               <span>{lastDeleted.action === "change" ? "برنامه بازچینی شد" : `«${lastDeleted.label}» حذف شد`}</span>
               <button type="button" onClick={undoDelete} className="font-bold text-teal-300 dark:text-teal-600 px-2 py-1 rounded-lg bg-white/10 dark:bg-slate-900/10">
@@ -868,7 +879,7 @@ function Shell() {
         )}
 
         {/* Toasts */}
-        <div className="no-print fixed bottom-20 inset-x-0 z-50 flex flex-col items-center gap-2 pointer-events-none px-4">
+        <div className="no-print fixed bottom-6 inset-x-0 z-50 flex flex-col items-center gap-2 pointer-events-none px-4">
           {toasts.slice(-2).map((t) => (
             <div key={t.id} className="animate-slide-up bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 text-sm px-4 py-2.5 rounded-2xl shadow-xl flex items-center gap-2 max-w-sm">
               {t.icon && <span>{t.icon}</span>}
@@ -930,21 +941,8 @@ function Shell() {
           </Suspense>
         )}
 
-        {/* «چی جدیده؟» — یک‌بار بعد از هر آپدیت (و فقط وقتی آنبوردینگ تمام شده) */}
-        {state.settings.onboarded && (
-          state.settings.lastSeenVersion !== APP_VERSION ||
-          state.settings.lastSeenChangelogVersion !== LATEST_CHANGELOG_VERSION
-        ) && (
-          <WhatsNewModal
-            open
-            lastSeen={state.settings.lastSeenVersion}
-            lastSeenChangelog={state.settings.lastSeenChangelogVersion}
-            onClose={() => updateSettings({
-              lastSeenVersion: APP_VERSION,
-              lastSeenChangelogVersion: LATEST_CHANGELOG_VERSION,
-            })}
-          />
-        )}
+        {/* پنجره‌ی خودکارِ «چه چیزهایی تازه شد؟» بعد از هر آپدیت غیرفعال است (درخواست مالک، ۱٫۳۲٫۲).
+            همان پنجره فقط وقتی دستی از منو/تنظیمات/خانه خواسته شود باز می‌شود. */}
       </div>
     </NavContext.Provider>
   );

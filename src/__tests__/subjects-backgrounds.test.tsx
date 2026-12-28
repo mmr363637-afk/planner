@@ -2,6 +2,7 @@
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, configure, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { StoreProvider, useStore } from "../store";
 import { SAMPLE_SUBJECTS } from "../lib/sampleData";
@@ -21,7 +22,7 @@ afterEach(() => {
 });
 
 async function goSubjects() {
-  fireEvent.click(screen.getByRole("button", { name: "برنامه" }));
+  await openTab(/📅برنامه/);
   fireEvent.click(await screen.findByRole("button", { name: "دروس" }));
   await screen.findByRole("button", { name: "یا بارگذاری نمونه دروس پزشکی" });
 }
@@ -59,7 +60,7 @@ describe("custom subjects alongside medical samples", () => {
     fireEvent.click(await screen.findByRole("button", { name: "افزودن نمونه دروس پزشکی" }));
     expect(saved().subjects).toEqual(before.subjects);
     expect(saved().topics).toEqual(before.topics);
-    fireEvent.click(screen.getByRole("button", { name: "مطالعه" }));
+    await openTab(/⏱️مطالعه/);
     fireEvent.click(await screen.findByText("Reading"));
     fireEvent.click(await screen.findByRole("button", { name: "شروع مطالعه" }));
     expect(saved().activeSession?.topicId).toBe(before.topics.find((t) => t.name === "Reading")!.id);
@@ -68,7 +69,7 @@ describe("custom subjects alongside medical samples", () => {
 
   it("the study page offers a route to creating a custom lesson, even without any samples", async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "مطالعه" }));
+    await openTab(/⏱️مطالعه/);
     fireEvent.click(await screen.findByRole("button", { name: "افزودن درس" }));
     expect(await screen.findByRole("button", { name: "افزودن اولین درس" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "افزودن اولین درس" }));
@@ -120,13 +121,13 @@ describe("page-specific static backgrounds", () => {
       expect(backdrop.querySelector("button, a, img, canvas, video, animate")).toBeNull();
     };
     check("home");
-    for (const [label, scene] of [["مطالعه", "study"], ["مرور", "reviews"], ["آمار", "stats"], ["امتحانات", "exams"]]) {
-      fireEvent.click(screen.getByRole("button", { name: label }));
+    for (const [name, scene] of [[/⏱️مطالعه/, "study"], [/🔁مرور/, "reviews"], [/📊آمار/, "stats"], [/📝امتحانات/, "exams"]] as const) {
+      await openTab(name);
       check(scene);
     }
     expect(document.querySelector('[data-motif="clipboard"]')).toBeTruthy();
     expect(document.querySelector('[data-motif="cap"]')).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "برنامه" }));
+    await openTab(/📅برنامه/);
     check("calendar");
     fireEvent.click(await screen.findByRole("button", { name: "برنامه‌ها" }));
     check("plans");
@@ -170,7 +171,7 @@ describe("زمانِ واقعیِ هر مبحث در فهرست دروس", () =>
   const st = (over: Record<string, unknown>) => ({ id: "x", topicId: "t1", startedAt: 0, endedAt: 0, durationMinutes: 30, rating: null, mode: "free", date: "2026-01-01", ...over });
   // با درس دمو، حالتِ خالیِ «نمونه دروس» دیگر نیست؛ پس منتظرِ خودِ کارتِ درس می‌مانیم.
   async function goSubjectsWithData() {
-    fireEvent.click(screen.getByRole("button", { name: "برنامه" }));
+    await openTab(/📅برنامه/);
     fireEvent.click(await screen.findByRole("button", { name: "دروس" }));
     await screen.findByText("بیوشیمی");
   }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { AMBIENT_PRESETS, defaultVolumes } from "../lib/ambient";
 import { DEFAULT_AMBIENT } from "../types";
@@ -130,7 +131,7 @@ describe("میکسر صداهای محیطی (White Noise)", () => {
     seedTopic();
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("مطالعه")[0]);
+    await openTab(/⏱️مطالعه/);
     expect(await screen.findByText("صداهای تمرکز")).toBeTruthy();
     // چند لایه‌ی سریع: باران پیش‌فرض روشن و نویز قهوه‌ای خاموش است
     expect(screen.getByTitle("خاموش کردن باران")).toBeTruthy();
@@ -161,7 +162,7 @@ describe("Brown Noise", () => {
   it("با کلید سریع روشن می‌شود، حجم انتخابی را به خاطر می‌سپارد و بعد از رفرش باقی می‌ماند", async () => {
     localStorage.clear();
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "مطالعه" }));
+    await openTab(/⏱️مطالعه/);
     const toggle = await screen.findByTitle("روشن کردن نویز قهوه‌ای");
     fireEvent.click(toggle);
     expect(screen.getByTitle("خاموش کردن نویز قهوه‌ای")).toBeTruthy();

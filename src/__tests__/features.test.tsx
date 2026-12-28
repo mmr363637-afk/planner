@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { ACHIEVEMENTS, ACHIEVEMENT_GROUPS } from "../lib/gamification";
 import { QUOTES, quoteOfTheDay } from "../lib/quotes";
@@ -37,7 +38,7 @@ describe("Features: quotes, achievements, accent color", () => {
     expect("speechSynthesis" in window).toBe(false); // jsdom هیچ گفتاری ندارد
     render(<App />);
 
-    fireEvent.click(screen.getByRole("button", { name: "مطالعه" }));
+    await openTab(/⏱️مطالعه/);
     expect(await screen.findByText("ابزارهای مطالعه")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: /متن‌خوان هوشمند/ }));

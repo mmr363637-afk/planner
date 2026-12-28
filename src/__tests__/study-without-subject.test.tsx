@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {configure,  act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 configure({ asyncUtilTimeout: 10000 });
 import App from "../App";
+import { openTab } from "./openTab";
 import { StoreProvider, useStore } from "../store";
 import { computeStreak, minutesBySubject, minutesOnDate, totalMinutes, UNASSIGNED_SUBJECT_ID } from "../lib/stats";
 import { todayKey } from "../lib/jalali";
@@ -174,7 +175,7 @@ describe("time-only study UI", () => {
   it("works with an empty library, survives navigation/reload, and appears in statistics", async () => {
     render(<App />);
     await navLazy(
-      () => fireEvent.click(screen.getByRole("button", { name: "مطالعه" })),
+      () => { void openTab(/⏱️مطالعه/); },
       () => screen.findByRole("button", { name: "مطالعه بدون درس" }),
     );
     expect(screen.getByRole("button", { name: "مطالعه بدون درس" }).getAttribute("aria-pressed")).toBe("true");
@@ -182,7 +183,10 @@ describe("time-only study UI", () => {
     expect(screen.getByRole("heading", { name: "مطالعه بدون درس" })).toBeTruthy();
     vi.setSystemTime(START + 8 * MINUTE);
     fireEvent.click(screen.getByRole("button", { name: "توقف تایمر" }));
-    fireEvent.click(screen.getByRole("button", { name: "خانه" }));
+    await navLazy(
+      () => { void openTab(/🏠خانه/); },
+      () => screen.findByRole("button", { name: /متوقف · مطالعه بدون درس/ }),
+    );
     expect(screen.getByRole("button", { name: /متوقف · مطالعه بدون درس/ })).toBeTruthy();
     cleanup();
     render(<App />);
@@ -195,7 +199,7 @@ describe("time-only study UI", () => {
     expect(saved().reviews).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: "بازگشت به خانه" }));
     await navLazy(
-      () => fireEvent.click(screen.getByRole("button", { name: "آمار" })),
+      () => { void openTab(/📊آمار/); },
       () => screen.findByText("مطالعه بدون درس"),
     );
     expect(screen.getByText("مطالعه بدون درس")).toBeTruthy();
@@ -205,9 +209,10 @@ describe("time-only study UI", () => {
   it("lets a user switch from a scheduled topic to no subject, also in Pomodoro mode", async () => {
     seedTopic();
     render(<App />);
+    // «مبحث من» روی خانه هم هست؛ منتظر چیزی بمان که فقط در صفحه‌ی مطالعه است
     await navLazy(
-      () => fireEvent.click(screen.getByRole("button", { name: "مطالعه" })),
-      () => screen.findAllByText("مبحث من"),
+      () => { void openTab(/⏱️مطالعه/); },
+      () => screen.findByRole("button", { name: "مطالعه بدون درس" }),
     );
     fireEvent.click(screen.getAllByText("مبحث من")[0]);
     fireEvent.click(screen.getByRole("button", { name: "مطالعه بدون درس" }));
@@ -217,7 +222,8 @@ describe("time-only study UI", () => {
     expect(saved().activeSession?.taskId).toBeUndefined();
     expect(screen.getByRole("heading", { name: "مطالعه بدون درس" })).toBeTruthy();
     // The global watcher must handle the null topic on other pages as well.
-    fireEvent.click(screen.getByRole("button", { name: "خانه" }));
+    // (بدونِ navLazy: تعویضِ تایمرِ فیک اینتروالِ واچرِ پومودورو را دور می‌انداخت)
+    await openTab(/🏠خانه/);
     vi.setSystemTime(START + 25 * MINUTE);
     act(() => { vi.advanceTimersByTime(1000); });
     expect(saved().activeSession?.phase).toBe("short");

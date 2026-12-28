@@ -204,8 +204,11 @@ export default function AuthModalHost() {
         )}
 
         <Button type="submit" variant="primary" size="lg" disabled={busy} className="w-full mt-1">
-          {busy ? "یک لحظه…" : mode === "login" ? "🔐 ورود" : "✨ ساخت حساب"}
+          {busy ? "در حال اتصال به سرور…" : mode === "login" ? "🔐 ورود" : "✨ ساخت حساب"}
         </Button>
+        <p className="text-[11px] leading-relaxed text-slate-400">
+          ⏱ ورود فقط یک‌بار در هر دستگاه لازم است؛ بعد از آن برنامه آفلاین هم باز می‌شود. اگر اتصال طول کشید، اینترنت (یا فیلترشکن) را بررسی کن.
+        </p>
       </form>
 
       <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 mt-4">

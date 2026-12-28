@@ -16,6 +16,52 @@ import { createClient, type SupabaseClient, type User } from "@supabase/supabase
 import { parseStateText } from "./stateIO";
 import type { AppState, UserSettings } from "../types";
 
+/** پیام فارسیِ یکپارچه برای قطع/کندی شبکه — به‌جای «Failed to fetch» خامِ مرورگر */
+export const NETWORK_ERROR_FA =
+  "اتصال به سرور برقرار نشد؛ اینترنت (یا فیلترشکن) را بررسی کن و دوباره تلاش کن. داده‌های محلی‌ات امن‌اند و پاک نمی‌شوند.";
+
+/** آیا متن خطا از جنس شبکه/مهلت است؟ (fetch خام مرورگر یا Abort تایم‌اوت خودمان) */
+export function isNetworkErrorText(text: string | null | undefined): boolean {
+  if (!text) return false;
+  return /failed to fetch|networkerror|network request failed|load failed|fetch failed|terminated|timeout|timed\s?out|operation was aborted|aborterror/i.test(text);
+}
+
+/** مهلت هر درخواست سوپابیس برحسب مسیر: ورود سریع قطع شود، بکاپ کمی بیشتر فرصت دارد */
+export function supabaseTimeoutForUrl(url: string): number {
+  if (url.includes("/auth/v1/")) return 15_000;
+  if (url.includes("save_planner_state")) return 30_000;
+  return 20_000;
+}
+
+/**
+ * fetch با «مهلت سخت»: روی شبکه‌ی کند/فیلترشده درخواستِ بی‌پاسخ دیگر دقیقه‌ها هنگ نمی‌کند؛
+ * بعد از مهلت با Abort قطع می‌شود و لایه‌های بالا پیام فارسیِ قابل‌فهم نشان می‌دهند.
+ * سیگنال فراخواننده (اگر باشد) هم به Abort داخلی وصل می‌شود.
+ */
+export async function timedFetch(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs?: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Response> {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  const ms = timeoutMs ?? supabaseTimeoutForUrl(url);
+  const controller = new AbortController();
+  const callerSignal = init.signal;
+  const forwardAbort = () => controller.abort(callerSignal?.reason);
+  if (callerSignal) {
+    if (callerSignal.aborted) controller.abort(callerSignal.reason);
+    else callerSignal.addEventListener("abort", forwardAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(new Error(`timeout after ${ms}ms`)), ms);
+  try {
+    return await fetchImpl(input, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+    if (callerSignal) callerSignal.removeEventListener("abort", forwardAbort);
+  }
+}
+
 /** پیش‌فرض‌های بیلد — پروژه‌ی کاربر. با VITE_SUPABASE_URL/ANON_KEY قابل‌بازنویسی است.
  * anon key ذاتاً عمومی است (در هر کلاینتی دیده می‌شود)؛ امنیت با RLS جدول اعمال می‌شود. */
 const DEFAULT_URL: string =
@@ -127,6 +173,7 @@ export function getSupabaseClient(cfg: SupabaseConfig): SupabaseClient {
   if (client && clientKey === key) return client;
   migrateLegacyPlannerSession(cfg);
   client = createClient(cfg.url, cfg.anonKey, {
+    global: { fetch: (input, init) => timedFetch(input, init) },
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -186,6 +233,7 @@ function toIdentity(u: User): SyncIdentity {
 function toFaAuthError(error: { message?: string; code?: string } | null): string | null {
   if (!error?.message) return null;
   const m = error.message;
+  if (isNetworkErrorText(m)) return NETWORK_ERROR_FA;
   if (/account_banned/i.test(m)) return "این حساب مسدود شده است؛ سینک ابری قفل است ولی داده‌های محلی‌ات دست‌نخورده می‌مانند.";
   if (/anonymous/i.test(m) && /disabled|not enabled|provider/i.test(m)) {
     return "ورود ناشناس در پروژه‌ی Supabase غیرفعال است؛ از داشبورد → Authentication → Sign In / Providers آن را روشن کنید.";

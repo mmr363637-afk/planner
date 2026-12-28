@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen, within } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { ensureCuratedPacks, getCuratedPacks, type CuratedPack } from "../lib/curatedPacks";
 import { STORAGE_KEY } from "../lib/persist";
@@ -87,7 +88,7 @@ describe("تب مرور ← «با فلش‌کارت» وقتی کارتی از 
     seedTopicWithDueReview(pack);
     renderApp();
 
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     const row = await screen.findByText(pack.topicName);
     expect(row).toBeTruthy();
 
@@ -107,7 +108,7 @@ describe("تب مرور ← «با فلش‌کارت» وقتی کارتی از 
     seedTopicWithDueReview(pack);
     renderApp();
 
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 افزودن و مرور" }));
 
     const bulk = await screen.findByRole("button", { name: new RegExp(`افزودن همه‌ی ${toFa(pack.cards.length)} کارت منتخب و شروع مرور`) });
@@ -128,7 +129,7 @@ describe("تب مرور ← «با فلش‌کارت» وقتی کارتی از 
     ]);
     renderApp();
 
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 با فلش‌کارت" }));
 
     expect(await screen.findByText("الان کارتِ سررسیدشده‌ای نداری")).toBeTruthy();
@@ -142,7 +143,7 @@ describe("تب مرور ← «با فلش‌کارت» وقتی کارتی از 
 describe("بانک منتخب‌ها ← افزودن یک‌جای همه", () => {
   /** رفتن به تب کارت‌ها و باز کردن گروه درسِ همان پک */
   async function openBankGroup(subjectName: string) {
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
     await screen.findByText("⭐ بانک فلش‌کارت‌های منتخب");
     fireEvent.click(screen.getByRole("button", { name: new RegExp(`⭐ ${escapeRe(subjectName)}`) }));

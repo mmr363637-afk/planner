@@ -5,6 +5,7 @@ import App from "./App";
 import { applyAccentColor } from "./lib/accent";
 import { installAppHealthGuards } from "./lib/appHealth";
 import { installPersistFlush } from "./lib/persist";
+import { isNativeShell } from "./lib/notify";
 
 installAppHealthGuards();
 installPersistFlush();
@@ -35,10 +36,27 @@ requestAnimationFrame(() =>
   }),
 );
 
-// Offline-first: register the service worker (best-effort; ignored when unavailable).
-// The URL is resolved against the document, never root-absolute, so it also works when the
-// app is served from a sub-path such as https://user.github.io/repo/.
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+// اپ بسته‌بندی‌شده (اندروید/EXE): کد داخل باینری است و همیشه محلی اجرا می‌شود.
+// سرویس‌ورکر این‌جا لازم نیست و بودنش پیامِ «نسخه‌ی جدید/به‌روز کنید» می‌داد؛
+// اگر نسخه‌های قدیمی SW ثبت کرده بودند، همین‌جا بی‌سروصدا پاکش می‌کنیم تا
+// کشِ کهنه‌ی وب‌ویو بعد از آپدیتِ APK صفحه را قدیمی نگه ندارد.
+if (isNativeShell()) {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((r) => void r.unregister()))
+      .catch(() => undefined);
+  }
+  if (typeof caches !== "undefined") {
+    caches
+      .keys()
+      .then((keys) => keys.forEach((k) => void caches.delete(k)))
+      .catch(() => undefined);
+  }
+} else if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  // Offline-first (فقط وب/PWA): register the service worker (best-effort).
+  // The URL is resolved against the document, never root-absolute, so it also works when the
+  // app is served from a sub-path such as https://user.github.io/repo/.
   window.addEventListener("load", () => {
     const swUrl = new URL("sw.js", document.baseURI).href;
     navigator.serviceWorker.register(swUrl).catch(() => {

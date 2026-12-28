@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 
 afterEach(cleanup);
@@ -18,7 +19,7 @@ describe("repro: دکمه‌ی ساخت خودکار فلش‌کارت", () => {
     localStorage.clear();
     render(<App />);
     await completeOnboarding();
-    fireEvent.click(screen.getAllByText("مرور")[0]);
+    await openTab(/🔁مرور/);
     fireEvent.click(await screen.findByRole("button", { name: "🃏 کارت‌ها" }));
 
     fireEvent.click(await screen.findByRole("button", { name: /ساخت خودکار فلش‌کارت از متن/ }));

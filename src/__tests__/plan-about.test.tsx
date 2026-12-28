@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { configure, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 configure({ asyncUtilTimeout: 10000 });
+afterEach(cleanup);
 import App from "../App";
 import { ABOUT_DEVELOPER_TEXT } from "../pages/Plan";
 
@@ -10,7 +12,7 @@ describe("Plan page › درباره سازنده", () => {
     localStorage.clear();
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("برنامه")[0]);
+    await openTab(/📅برنامه/);
     expect(await screen.findByText("درباره سازنده")).toBeTruthy();
     expect(screen.getByText(ABOUT_DEVELOPER_TEXT)).toBeTruthy();
 
@@ -25,10 +27,10 @@ describe("Plan page › درباره سازنده", () => {
 
   // 🐛→✅ قبلاً ردیفِ زیرتب‌ها (روز من/تقویم/برنامه‌ها/…) و «دربارهٔ سازنده» بدون
   // no-print بودند؛ موقع چاپ «روز من» همین‌ها هم در فایل PDF ظاهر می‌شدند.
-  it("sub-tab navigation and developer credit are hidden from print output", () => {
+  it("sub-tab navigation and developer credit are hidden from print output", async () => {
     localStorage.clear();
     const { container } = render(<App />);
-    fireEvent.click(screen.getAllByText("برنامه")[0]);
+    await openTab(/📅برنامه/);
     const subTabNav = screen.getByText("🌤️ روز من").closest(".no-print");
     expect(subTabNav).toBeTruthy();
     const creditSection = screen.getByText(ABOUT_DEVELOPER_TEXT).closest("section.no-print");

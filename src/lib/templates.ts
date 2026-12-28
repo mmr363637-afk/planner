@@ -88,7 +88,7 @@ export const GOAL_TEMPLATES: GoalTemplate[] = [
     id: "pezeshki",
     title: "امتحانات پزشکی",
     icon: "🩺",
-    desc: "۱۳ درس نمونه (قلب، ریه، گوارش…) با ۲۹۷ مبحث آماده",
+    desc: "۲۹ درس نمونه (قلب، ریه، گوارش…) با ۶۱۴ مبحث آماده",
     dailyMinutes: 240,
     useSampleData: true,
     subjects: [],

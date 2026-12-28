@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { STORAGE_KEY } from "../lib/persist";
 import { addDays, jalaliToKey, keyToJalali, toFa, todayKey } from "../lib/jalali";
@@ -17,7 +18,7 @@ function renderApp() {
 }
 
 async function goToCalendar() {
-  fireEvent.click(screen.getAllByText("برنامه")[0]);
+  await openTab(/📅برنامه/);
   fireEvent.click(await screen.findByText("تقویم"));
 }
 

@@ -6,6 +6,7 @@
 // و دیگر shrink-0 نباشد؛ هم در حالتِ خالی و هم پس از داشتنِ درس و مبحث.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 
 beforeEach(() => {
@@ -20,7 +21,7 @@ afterEach(() => {
 
 async function openSubjects() {
   render(<App />);
-  fireEvent.click(screen.getByRole("button", { name: "برنامه" }));
+  await openTab(/📅برنامه/);
   fireEvent.click(await screen.findByRole("button", { name: "دروس" }));
   return screen.findByRole("heading", { name: "دروس من" });
 }

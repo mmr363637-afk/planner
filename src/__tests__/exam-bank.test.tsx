@@ -24,7 +24,10 @@ function seed() {
 const saved = () => JSON.parse(localStorage.getItem(STORAGE_KEY)!);
 
 async function openBank() {
-  fireEvent.click(screen.getAllByText("امتحانات")[0]);
+  // بخش‌های اصلی (از جمله امتحانات) داخل منوی ☰ بالای صفحه‌اند — نوار پایین حذف شده است
+  fireEvent.click(screen.getByRole("button", { name: "همهٔ امکانات" }));
+  const menu = await screen.findByRole("dialog", { name: /همهٔ امکانات/ });
+  fireEvent.click(within(menu).getByRole("button", { name: /📝امتحانات/ }));
   fireEvent.click(await screen.findByRole("button", { name: /بانک سؤال پره‌انترنی/ }));
   return screen.findByText(/قلب و عروق/);
 }
@@ -245,5 +248,25 @@ describe("بانک سؤال پره‌انترنی/دستیاری", () => {
     // نکتهٔ بعدی اضافه می‌شود، ولی همان نکتهٔ قبلی کارتِ دوم نمی‌سازد
     expect(saved().flashcards?.length).toBe(2);
     expect(saved().flashcards.some((c: { front: string }) => c.front === point)).toBe(true);
+  });
+
+  it("«بی‌پاسخ» در سؤالِ آخرِ حالتِ آزمونی آزمون را تمام می‌کند (قبلاً گیر می‌کرد)", async () => {
+    seed();
+    render(<App />);
+    await openBank();
+    fireEvent.click(screen.getAllByText(/قلب و عروق/)[0]);
+    // حالت آزمونی (نه تمرینی): دکمه‌ی «بی‌پاسخ» همان است که در سؤال آخر بی‌اثر بود
+    fireEvent.click(screen.getByRole("button", { name: /📝 آزمونی/ }));
+    const countInput = screen.getByRole("textbox", { name: "تعداد سؤال در آزمون" }) as HTMLInputElement;
+    fireEvent.change(countInput, { target: { value: "۲" } });
+    fireEvent.click(screen.getByRole("button", { name: /^شروع آزمون/ }));
+
+    expect(await screen.findByText("۱ / ۲")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "بی‌پاسخ" }));
+    expect(await screen.findByText("۲ / ۲")).toBeTruthy();
+    // رد کردنِ سؤال آخر باید نتیجه را نشان بدهد، نه اینکه روی همان سؤال بماند
+    fireEvent.click(screen.getByRole("button", { name: "بی‌پاسخ" }));
+    expect(await screen.findByText(/از ۲ سؤال/)).toBeTruthy();
+    expect(screen.getByText(/۲ بی‌پاسخ/)).toBeTruthy();
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { cn } from "../utils/cn";
 import { currentAccentColor } from "../lib/accent";
 
@@ -192,7 +193,8 @@ export function Modal({ open, onClose, title, children, footer, panelClassName }
     return () => { window.removeEventListener("keydown",onKey); document.body.style.overflow = overflow; if(previous?.isConnected)previous.focus(); };
   },[open]);
   if (!open) return null;
-  return (
+  // پورتال به body: مودال همیشه نسبت به viewport ثابت می‌ماند (نه صفحه‌ی متحرکِ مادر)
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
       <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-fade" onClick={onClose} />
       <div ref={dialogRef} data-planner-dialog role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "گفت‌وگو"} tabIndex={-1} className={cn("relative w-full sm:max-w-md max-h-[92vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up", panelClassName)}>
@@ -208,7 +210,8 @@ export function Modal({ open, onClose, title, children, footer, panelClassName }
         <div className="px-5 pb-4 overflow-y-auto flex-1">{children}</div>
         {footer && <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-700 flex gap-2 justify-end">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

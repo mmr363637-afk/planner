@@ -9,6 +9,8 @@ export interface MoreMenuItem {
   hint?: string;
   /** شمارِ کنارِ آیتم (مثلاً تعداد مرورِ سررسید) — ۰ یا undefined یعنی بدونِ نشان */
   badge?: number;
+  /** بخشِ اصلیِ فعالِ باشد (تبِ جاری) — با رنگ و برچسب «فعلی» مشخص می‌شود */
+  active?: boolean;
   onClick: () => void;
   /** فقط روی صفحه‌های بزرگ دیده شود (مثلاً میان‌بُرهای صفحه‌کلید) */
   desktopOnly?: boolean;
@@ -26,7 +28,8 @@ export interface MoreMenuSection {
  * چرا این کامپوننت وجود دارد؟ هر ویژگیِ تازه یک‌جای اپ اضافه شده بود و در نهایت
  * درسنامه‌ها زیرِ «دروس»، بانکِ سؤال زیرِ «امتحانات» و ابزارهای صوتی زیرِ «مرور»
  * گم شدند. این منو همان چیزهایی را که «جای اصلی» ندارند یک‌جا و دسته‌بندی‌شده
- * نشان می‌دهد، بدونِ اینکه نوارِ پایین (۶ تب) شلوغ‌تر شود.
+ * نشان می‌دهد. از نسخه‌ی ۱٫۳۲٫۲ بخش‌های اصلی هم همین‌جا هستند (نوار پایینِ ثابت
+ * روی ماژول‌های صفحه می‌افتاد و آن‌ها را از دسترس خارج می‌کرد).
  *
  * دسترس‌پذیری: دکمهٔ منو، دیالوگِ aria-modal، بستن با Esc و کلیکِ بیرون، فوکوسِ
  * اولیه روی اولین آیتم و برگشتِ فوکوس به دکمه بعد از بستن.
@@ -115,12 +118,14 @@ export default function MoreMenu({
                     type="button"
                     onClick={() => {
                       onClose();
-                      // اجرای ناوبری بعد از بستنِ منو تا هیچ‌وقت دو دیالوگ روی هم نیفتد
-                      setTimeout(item.onClick, 0);
+                      // هم‌گام: بستنِ منو و ناوبری در یک بچِ React رندر می‌شوند و
+                      // هیچ‌وقت دو دیالوگ روی هم نمی‌افتند (delay قبلی ناوبری را عقب می‌انداخت)
+                      item.onClick();
                     }}
                     className={cn(
                       "flex items-center gap-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-white dark:bg-slate-800/70 px-3 py-2.5 text-right hover:border-teal-400 dark:hover:border-teal-600 transition-colors",
                       item.desktopOnly && "hidden sm:flex",
+                      item.active && "border-teal-400 dark:border-teal-600 bg-teal-50 dark:bg-teal-900/30",
                     )}
                   >
                     <span className="w-8 h-8 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-700/70 flex items-center justify-center text-base">{item.icon}</span>
@@ -128,6 +133,9 @@ export default function MoreMenu({
                       <span className="block text-[12.5px] font-bold text-slate-800 dark:text-slate-100 truncate">{item.label}</span>
                       {item.hint && <span className="block text-[10px] text-slate-400 truncate">{item.hint}</span>}
                     </span>
+                    {item.active && (
+                      <span className="shrink-0 text-[10px] font-bold text-teal-600 dark:text-teal-400">● فعلی</span>
+                    )}
                     {typeof item.badge === "number" && item.badge > 0 && (
                       <span className="shrink-0 min-w-5 h-5 px-1 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center">
                         {item.badge > 99 ? "۹۹+" : item.badge.toLocaleString("fa-IR")}

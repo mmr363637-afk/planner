@@ -13,7 +13,7 @@ import {
 import { StoreProvider, useStore } from "../store";
 import App from "../App";
 import { APP_VERSION } from "../lib/appVersion";
-import { LATEST_CHANGELOG_VERSION } from "../lib/changelog";
+import { CHANGELOG, LATEST_CHANGELOG_VERSION } from "../lib/changelog";
 import SourceNotebook from "../components/SourceNotebook";
 import PlanningLab from "../components/PlanningLab";
 import RemediationCoach from "../components/RemediationCoach";
@@ -602,7 +602,10 @@ describe("clear scheduled reviews", () => {
 });
 
 describe("release announcement and About entry", () => {
-  it("backfills 1.20 and 1.21 notes even if an old build already marked app 1.21 seen", async () => {
+  // پنجره‌ی خودکارِ «چه چیزهایی تازه شد؟» بعد از آپدیت غیرفعال است (درخواست مالک، ۱٫۳۲٫۲):
+  // نه نسخه‌ی دیده‌نشده و نه backfill قدیمی نباید خودکار وسط کاربر بپرد. همان پنجره
+  // فقط با بازکردنِ دستی از تنظیمات می‌آید و بستنش مثل قبل «دیده شد» ثبت می‌کند.
+  it("پنجره‌ی تازه‌ها خودکار باز نمی‌شود؛ دستی از تنظیمات دیده‌ها ثبت می‌شود (نسخه‌ی فعلی دیده‌شده)", async () => {
     seed({
       settings: {
         ...EMPTY_STATE.settings,
@@ -611,11 +614,13 @@ describe("release announcement and About entry", () => {
       },
     });
     const view = render(<App />);
-    expect(
-      await screen.findByRole("dialog", { name: "✨ چی جدیده؟" }),
-    ).toBeTruthy();
-    expect(screen.getByText(/پاسخنامهٔ AI \(اختیاری\)، خروجی Anki سؤال‌ها/)).toBeTruthy();
-    expect(screen.getByText(/آزمونِ فلش‌کارت، برنامهٔ قابل‌ویرایش/)).toBeTruthy();
+    await screen.findByTitle("تنظیمات");
+    expect(screen.queryByRole("dialog", { name: "✨ چی جدیده؟" })).toBeNull();
+
+    fireEvent.click(screen.getByTitle("تنظیمات"));
+    fireEvent.click(await screen.findByRole("button", { name: /چه چیزهایی تازه شد؟/ }));
+    expect(await screen.findByRole("dialog", { name: "✨ چی جدیده؟" })).toBeTruthy();
+    expect(screen.getByText(CHANGELOG[0].title)).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "بزن بریم! 🚀" }));
     await waitFor(() => {
@@ -630,7 +635,7 @@ describe("release announcement and About entry", () => {
     expect(screen.queryByRole("dialog", { name: "✨ چی جدیده؟" })).toBeNull();
   });
 
-  it("announces an unseen release on opening and remembers dismissal across remount", async () => {
+  it("پنجره‌ی تازه‌ها خودکار باز نمی‌شود؛ دستی از تنظیمات دیده‌شدن در همه‌ی ریمونت‌ها می‌ماند", async () => {
     seed({
       settings: {
         ...EMPTY_STATE.settings,
@@ -639,16 +644,13 @@ describe("release announcement and About entry", () => {
       },
     });
     const view = render(<App />);
-    expect(
-      await screen.findByRole("dialog", { name: "✨ چی جدیده؟" }),
-    ).toBeTruthy();
-    expect(
-      screen.getByText(
-        /پاک‌کردن مرورهای برنامه‌ریزی‌شده با تأیید و نسخهٔ ایمنی/,
-      ),
-    ).toBeTruthy();
-    expect(screen.getByText(/پاسخنامهٔ AI \(اختیاری\)، خروجی Anki سؤال‌ها/)).toBeTruthy();
-    expect(screen.getByText(/آزمونِ فلش‌کارت، برنامهٔ قابل‌ویرایش/)).toBeTruthy();
+    await screen.findByTitle("تنظیمات");
+    expect(screen.queryByRole("dialog", { name: "✨ چی جدیده؟" })).toBeNull();
+
+    fireEvent.click(screen.getByTitle("تنظیمات"));
+    fireEvent.click(await screen.findByRole("button", { name: /چه چیزهایی تازه شد؟/ }));
+    expect(await screen.findByRole("dialog", { name: "✨ چی جدیده؟" })).toBeTruthy();
+    expect(screen.getByText(CHANGELOG[0].title)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "بزن بریم! 🚀" }));
     await waitFor(() =>
       expect(saved().settings.lastSeenVersion).toBe(APP_VERSION),

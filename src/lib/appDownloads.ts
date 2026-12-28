@@ -79,12 +79,22 @@ function cacheDownloads(info: AppDownloadInfo): void {
   }
 }
 
+/** سقف انتظار برای API گیت‌هاب — روی شبکه‌ی فیلترشده نباید صفحه‌ی تنظیمات هنگ کند */
+const FETCH_TIMEOUT_MS = 8_000;
+
 /** تازه‌ترین Release را می‌گیرد و کش می‌کند؛ خطای شبکه → کش قبلی (اگر بود) وگرنه پرتاب خطا */
 export async function fetchLatestDownloads(signal?: AbortSignal): Promise<AppDownloadInfo> {
+  const ctrl = new AbortController();
+  const forwardAbort = () => ctrl.abort(signal?.reason);
+  if (signal) {
+    if (signal.aborted) ctrl.abort(signal.reason);
+    else signal.addEventListener("abort", forwardAbort, { once: true });
+  }
+  const timer = setTimeout(() => ctrl.abort(new Error("timeout")), FETCH_TIMEOUT_MS);
   try {
     const res = await fetch(LATEST_API_URL, {
       headers: { Accept: "application/vnd.github+json" },
-      signal,
+      signal: ctrl.signal,
     });
     if (!res.ok) throw new Error(`github api ${res.status}`);
     const info = parseLatestRelease(await res.json());
@@ -95,6 +105,9 @@ export async function fetchLatestDownloads(signal?: AbortSignal): Promise<AppDow
     const cached = loadCachedDownloads();
     if (cached) return cached;
     throw e instanceof Error ? e : new Error("دریافت لینک دانلود ناموفق بود");
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener("abort", forwardAbort);
   }
 }
 

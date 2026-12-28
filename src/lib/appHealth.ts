@@ -12,6 +12,8 @@
 //      ناموفق بود، ErrorBoundary پیام «با یک رفرش درست می‌شود» نشان می‌دهد.
 //   guard با sessionStorage: در یک نشست حداکثر یک رفرش خودکار برای هر علت — بدون حلقه.
 
+import { isNativeShell } from "./notify";
+
 const GUARD_KEY = "sp_autoreload_guard_v1";
 /** حداقل فاصله‌ی زمانی بین دو رفرش خودکار (حلقه‌شکن) */
 const GUARD_TTL_MS = 60_000;
@@ -63,7 +65,8 @@ export function installAppHealthGuards(): void {
 
   // ۱) تعویض سرویس‌ورکر → نسخه‌ی جدید کنترل صفحه را گرفت → کد قدیمی زامبی است؛ رفرش کن.
   //    (مسیر اعمالِ به‌روزرسانی با بنر «نسخه جدید آماده است» هم خودش رفرش می‌کند؛ guard مانع دوباره‌کاری است.)
-  if ("serviceWorker" in navigator) {
+  // در اپ بومی (Capacitor/Electron) سرویس‌ورکر نداریم؛ رفرش خودکار از این مسیر ممنوع است
+  if (!isNativeShell() && "serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("controllerchange", () => {
       guardedReload("controllerchange");
     });

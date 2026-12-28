@@ -23,7 +23,7 @@ describe("فایل‌های PWA", () => {
     expect(readFileSync("sw.js", "utf8")).toBe(sw);
     expect(readFileSync("docs/sw.js", "utf8")).toBe(sw);
     // هر build جدید باید نسخهٔ کش را بالا ببرد، وگرنه کش‌های قدیمی پاک نمی‌شوند.
-    expect(sw).toContain('const CACHE = "study-planner-v40"');
+    expect(sw).toContain('const CACHE = "study-planner-v41"');
     expect(sw).toContain('precache-manifest.json'); // چانک‌های صفحه‌های lazy برای آفلاین
     // صفحهٔ اپ باید «شبکه‌اول» باشد تا فیچرهای تازه بدون پاک‌کردن کش دیده شوند.
     expect(sw).toMatch(/request\.mode === "navigate"/);
@@ -46,6 +46,32 @@ describe("فایل‌های PWA", () => {
     expect(manifest.lang).toBe("fa");
     expect(readFileSync("public/icon.svg", "utf8")).toContain("<svg");
   });
+  it("ویدیوهای راهنما از کش با Rangeِ درست (206) سرو می‌شوند تا آفلاین پخش شوند", () => {
+    expect(sw).toContain("Content-Range");
+    expect(sw).toContain("Accept-Ranges");
+    expect(sw).toContain("206");
+    // پاسخِ ناقصِ 206 هرگز نباید به‌عنوان فایلِ کامل کش شود
+    expect(sw).toContain("fresh.status !== 200");
+  });
+
+  it("مسیرهای کوتاهِ تولید صفحه‌ی ریدایرکتِ ثابت دارند (GitHub Pages برایشان 404 نمی‌دهد)", () => {
+    for (const [name, target] of [["simulator", "simulator"], ["sim", "simulator"], ["exambank", "exambank"], ["guide", "guide"]] as const) {
+      const html = readFileSync(`public/${name}/index.html`, "utf8");
+      expect(html).toContain(`?open=${target}`);
+      expect(readFileSync(`docs/${name}/index.html`, "utf8")).toBe(html);
+    }
+  });
+
+  it("آیکون adaptive اندروید به foreground استاندارد اشاره می‌کند و فایل‌هایش وجود دارند", () => {
+    const xml = readFileSync("android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml", "utf8");
+    expect(xml).toContain("@mipmap/ic_launcher_foreground");
+    expect(xml).toContain("@color/ic_launcher_background");
+    for (const d of ["mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi"]) {
+      expect(readFileSync(`android/app/src/main/res/mipmap-${d}/ic_launcher_foreground.png`).length).toBeGreaterThan(1000);
+      expect(readFileSync(`android/app/src/main/res/mipmap-${d}/ic_launcher.png`).length).toBeGreaterThan(1000);
+    }
+  });
+
   it("ships both OCR languages and local workers in the production build", () => {
     for (const lang of ["fas", "eng"]) {
       const model = readFileSync(

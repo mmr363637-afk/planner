@@ -8,6 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 import { addDays, todayKey } from "../lib/jalali";
 
@@ -55,7 +56,7 @@ describe("خرید یخ‌زدگی Streak (گزارش کاربر)", () => {
     const today = seedWithGap();
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("آمار")[0]);
+    await openTab(/📊آمار/);
     const buy = await screen.findByRole("button", { name: /خرید \(۱۰۰ XP\)/ });
     const xpBefore = savedState().settings.xp;
     fireEvent.click(buy);
@@ -75,7 +76,7 @@ describe("خرید یخ‌زدگی Streak (گزارش کاربر)", () => {
     const tomorrow = addDays(today, 1);
     render(<App />);
 
-    fireEvent.click(screen.getAllByText("آمار")[0]);
+    await openTab(/📊آمار/);
     fireEvent.click(await screen.findByRole("button", { name: /خرید \(۱۰۰ XP\)/ }));
     await waitFor(() => expect(savedState().settings.streakFreezes).toBe(1));
 

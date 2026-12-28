@@ -62,9 +62,9 @@
     <link rel="apple-touch-icon" href="./icon-512.png" />
 
     <title>برنامه‌ریز مطالعه | Study Planner</title>
-    <script type="module" crossorigin src="./assets/index-DpV2FMdx.js"></script>
+    <script type="module" crossorigin src="./assets/index-C04fhaLG.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/vendor-ByNFwixe.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-D96HmJZ_.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-sQgXdIG4.css">
   </head>
 
   <body>
@@ -82,6 +82,11 @@
     <script>
       (function () {
         try {
+          // دمو فقط ابزارِ توسعه/پیش‌نمایشِ محلی است؛ در تولید (github.io و اپ بومی)
+          // نه __demo-state.json وجود دارد و نه مسیرِ کوتاه از این‌جا قابل اجراست.
+          // بی‌صدا رد شو تا کنسول پر از 404 نشود؛ مسیرهای کوتاهِ تولید صفحه‌ی ثابت دارند.
+          var demoHost = location.hostname;
+          if (demoHost !== "localhost" && demoHost !== "127.0.0.1" && demoHost !== "::1" && demoHost !== "") return;
           // مسیرهای کوتاه (مثل /simulator) فقط میان‌برند: به همان کوئریِ کامل ریدایرکت
           // می‌شوند تا پیش‌نمایش/اشتراک‌گذاری بدونِ تایپِ پارامتر کار کند.
           var shortPaths = {

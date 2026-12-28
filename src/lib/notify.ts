@@ -16,6 +16,26 @@ export function isNativeApp(): boolean {
   }
 }
 
+/** آیا پوسته‌ی دسکتاپ (Electron با پروتکل app://) هستیم؟ */
+export function isDesktopShell(): boolean {
+  try {
+    if (typeof location !== "undefined" && location.protocol === "app:") return true;
+    return typeof navigator !== "undefined" && /electron/i.test(navigator.userAgent);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * پوسته‌ی بسته‌بندی‌شده (اپ اندروید Capacitor یا EXE دسکتاپ).
+ * در این پوسته‌ها کد داخل باینری است و همیشه آفلاین/محلی اجرا می‌شود:
+ * سرویس‌ورکر، بنر «نسخه‌ی جدید» و چکِ خودکارِ آپدیت از گیت‌هاب نباید فعال باشند
+ * (روی شبکه‌های فیلترشده فقط هنگ و پیامِ به‌روز کنید می‌دادند).
+ */
+export function isNativeShell(): boolean {
+  return isNativeApp() || isDesktopShell();
+}
+
 let nativePerm: NotificationPermission | "default" = "default";
 let nativePermKnown = false;
 

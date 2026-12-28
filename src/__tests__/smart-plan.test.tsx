@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, configure, fireEvent, render, screen } from "@testing-library/react";
+import { openTab } from "./openTab";
 import App from "../App";
 
 afterEach(cleanup);
@@ -20,7 +21,7 @@ describe("برنامه هوشمند (سرتاسری)", () => {
     fireEvent.click(await screen.findByText(/رد کردن/)); // lazy chunk
 
     // رفتن به برنامه‌ها و باز کردن ویزارد هوشمند
-    fireEvent.click(screen.getAllByText("برنامه")[0]);
+    await openTab(/📅برنامه/);
     fireEvent.click(await screen.findByText("برنامه‌ها"));
     fireEvent.click(await screen.findByText("✨ ساخت برنامه هوشمند"));
 
