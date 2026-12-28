@@ -10,7 +10,7 @@
 //   ۳) start_url داخلِ scope باشد.
 //   ۴) آیکون‌های ۱۹۲ و ۵۱۲ (any) و ۵۱۲ (maskable) واقعاً وجود داشته باشند
 //      (برای سایت: HTTP 200 + Content-Type: image/*؛ برای دیسک: فایل + ابعادِ واقعیِ PNG).
-//   ۵) host / startUrl / fullScopeUrl در android/twa-manifest.json با همین سایت یکی باشند؛
+//   ۵) host / startUrl / fullScopeUrl در android-twa-legacy/twa-manifest.json با همین سایت یکی باشند؛
 //      وگرنه APK به آدرسِ دیگری می‌رود و باید پروژه از نو ساخته شود (npm run android:generate).
 //
 // خروجی: کدِ ۰ اگر همه‌چیز درست باشد، ۱ اگر ساختِ APK معنی نداشته باشد.
@@ -23,7 +23,7 @@ import { fail, ok, parseArgs, readJsonFile, warn } from "./shared.mjs";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = parseArgs();
 const DEFAULT_MANIFEST_URL = "https://mmr363637-afk.github.io/planner/manifest.webmanifest";
-const twaManifestPath = resolve(ROOT, String(args["twa-manifest"] ?? "android/twa-manifest.json"));
+const twaManifestPath = resolve(ROOT, String(args["twa-manifest"] ?? "android-twa-legacy/twa-manifest.json"));
 
 const errors = [];
 const warnings = [];
@@ -37,7 +37,7 @@ try {
   twaManifest = readJsonFile(twaManifestPath);
 } catch (error) {
   fail(
-    `android/twa-manifest.json خوانده نشد (${error instanceof Error ? error.message : error}).\n` +
+    `android-twa-legacy/twa-manifest.json خوانده نشد (${error instanceof Error ? error.message : error}).\n` +
       "  اول: npm run android:generate",
   );
 }
@@ -219,7 +219,7 @@ if (localSource) {
 }
 
 // ---------------------------------------------------------------------------
-// هم‌خوانی با android/twa-manifest.json
+// هم‌خوانی با android-twa-legacy/twa-manifest.json
 // ---------------------------------------------------------------------------
 const siteHost = mode === "local" ? publicBase.host : manifestUrl.host;
 const expectedStart = startUrl.pathname + startUrl.search;
@@ -243,7 +243,7 @@ if (twaManifest.fullScopeUrl !== expectedScope) {
 if (twaManifest.iconUrl && !String(twaManifest.iconUrl).startsWith(expectedScope)) {
   warnings.push(`iconUrl در twa-manifest.json بیرون از scope است: ${twaManifest.iconUrl}`);
 }
-log("هم‌خوانی با android/twa-manifest.json: host/startUrl/scope بررسی شد.");
+log("هم‌خوانی با android-twa-legacy/twa-manifest.json: host/startUrl/scope بررسی شد.");
 
 // ---------------------------------------------------------------------------
 // نتیجه

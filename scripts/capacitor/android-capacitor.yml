@@ -1,0 +1,170 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ساختِ APK اندروید با Capacitor — اپِ کامل داخلِ گوشی (بدونِ وابستگی به سایت)
+#
+# برخلافِ TWA (که فقط میان‌بری به PWA روی سرور بود)، اینجا کلِ خروجیِ وب
+# (پوشهٔ docs) داخلِ APK بسته‌بندی می‌شود و اپ کاملاً آفلاین روی گوشی اجرا می‌شود؛
+# مثل اپ‌های معمولی. نصبِ این فایل در .github/workflows/ :
+#
+#     npm run android:cap:install-workflow   (سپس commit/push با مجوزِ Workflows)
+#
+# اجرا:
+#   • دستی: Actions → «Build Android APK (Capacitor)» → Run workflow
+#           (اختیاری: نسخه، انتشار به‌عنوان Release)
+#   • خودکار: push تگِ نسخه، مثل  git tag v1.30.0 && git push origin v1.30.0
+#
+# امضا:
+#   • اگر Secretهای ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD تنظیم شده
+#     باشند، APK با کلیدِ دائمی امضا می‌شود (release) و نسخه‌های بعدی روی آن
+#     آپدیت می‌شوند — همان رفتاری که کاربر از اپ‌های معمولی انتظار دارد.
+#   • اگر تنظیم نشده باشند، APK آزمایشی (debug) ساخته می‌شود: فقط برای تستِ اولیه؛
+#     هر اجرا کلیدِ تازه دارد و نسخهٔ جدید روی نصبِ قبلی آپدیت نمی‌شود.
+#
+# خروجی: APK در بخشِ Artifacts همان اجرا — planner-<version>-capacitor-<mode>.apk
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Build Android APK (Capacitor)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "نسخهٔ اپ (خالی = نسخهٔ package.json)"
+        required: false
+        default: ""
+        type: string
+      publish_release:
+        description: "انتشار APK به‌عنوان GitHub Release (نیازمند Secretهای امضا)"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ساختِ APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # فقط برای انتشارِ Release (در صورت انتخاب)
+
+    steps:
+      - name: دریافتِ کد
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Android SDK 36 (هم‌گام با compileSdk پروژه)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
+
+      - name: کشِ Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: نصبِ وابستگی‌ها و ساختِ وب (خروجی در docs/)
+        run: |
+          npm ci
+          npm run build
+
+      - name: هم‌گام‌سازی نسخهٔ اندروید با package.json
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then
+            node scripts/capacitor/sync-version.mjs --version "$INPUT_VERSION"
+          else
+            node scripts/capacitor/sync-version.mjs
+          fi
+
+      - name: بسته‌بندیِ وب داخلِ پروژهٔ اندروید (Capacitor sync)
+        run: npx cap sync android
+
+      - name: آماده‌سازیِ امضا (در صورت وجودِ کلیدِ دائمی)
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/planner-release.keystore
+            cat > android/keystore.properties <<EOF
+          storeFile=$GITHUB_WORKSPACE/android/planner-release.keystore
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=${ANDROID_KEY_ALIAS:-planner}
+          keyPassword=$ANDROID_KEYSTORE_PASSWORD
+          EOF
+            echo "APK_MODE=release" >> "$GITHUB_ENV"
+            echo "✅ کلیدِ دائمی یافت شد؛ APK به‌صورت release امضا می‌شود."
+          else
+            echo "APK_MODE=debug" >> "$GITHUB_ENV"
+            echo "::warning title=APK آزمایشی::Secretهای امضا (ANDROID_KEYSTORE_*) تنظیم نیستند؛ APK با کلیدِ debug ساخته می‌شود و فقط برای تستِ اولیه مناسب است (نسخهٔ بعدی روی آن آپدیت نمی‌شود)."
+          fi
+
+      - name: تعیینِ نسخهٔ خروجی
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$INPUT_VERSION" ]; then VERSION="$INPUT_VERSION"; else VERSION=$(node -p "require('./package.json').version"); fi
+          echo "APK_VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+
+      - name: ساختِ APK
+        run: |
+          cd android
+          if [ "$APK_MODE" = "release" ]; then
+            ./gradlew assembleRelease --no-daemon
+          else
+            ./gradlew assembleDebug --no-daemon
+          fi
+
+      - name: آماده‌سازیِ فایلِ خروجی
+        run: |
+          mkdir -p build/android
+          SRC="android/app/build/outputs/apk/$APK_MODE/app-$APK_MODE.apk"
+          OUT="build/android/planner-${APK_VERSION}-capacitor-${APK_MODE}.apk"
+          cp "$SRC" "$OUT"
+          echo "APK_FILE=$OUT" >> "$GITHUB_ENV"
+          ls -lh "$OUT"
+
+      - name: خلاصهٔ اجرا
+        run: |
+          {
+            echo "## 📦 APK اندروید (Capacitor — اپِ کامل روی گوشی)"
+            echo ""
+            echo "| مورد | مقدار |"
+            echo "|---|---|"
+            echo "| فایل | \`$APK_FILE\` |"
+            echo "| نسخه | \`$APK_VERSION\` |"
+            echo "| حالتِ امضا | \`$APK_MODE\` |"
+            echo "| شناسهٔ بسته | \`ir.mahdimr.planner\` |"
+            echo "| اجرا | کاملاً آفلاین؛ وب داخلِ APK |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: آپلودِ APK به‌عنوان Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: planner-apk-${{ env.APK_VERSION }}-capacitor-${{ env.APK_MODE }}
+          path: ${{ env.APK_FILE }}
+          if-no-files-found: error
+
+      - name: انتشار در GitHub Release
+        if: ${{ inputs.publish_release && env.APK_MODE == 'release' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APK_VERSION }}
+          name: نسخهٔ ${{ env.APK_VERSION }}
+          files: ${{ env.APK_FILE }}

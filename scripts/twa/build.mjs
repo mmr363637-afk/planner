@@ -6,7 +6,7 @@
 //
 // پیش‌نیازها:
 //   • bubblewrap روی PATH  →  npm install -g @bubblewrap/cli@1.27.0
-//   • android/twa-manifest.json و android/manifest-checksum.txt هم‌گام  →  npm run android:sync
+//   • android-twa-legacy/twa-manifest.json و android-twa-legacy/manifest-checksum.txt هم‌گام  →  npm run android:sync
 //   • فایلِ keystore در مسیرِ signingKey.path و متغیرهای محیطی:
 //       BUBBLEWRAP_KEYSTORE_PASSWORD, BUBBLEWRAP_KEY_PASSWORD
 //     (Bubblewrap همین دو را می‌خواند و به‌جای پرسیدنِ رمز استفاده می‌کند.)
@@ -36,14 +36,14 @@ import { fail, manifestChecksum, ok, parseArgs, warn } from "./shared.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = parseArgs();
-const androidDir = resolve(ROOT, String(args.dir ?? "android"));
+const androidDir = resolve(ROOT, String(args.dir ?? "android-twa-legacy"));
 const manifestPath = join(androidDir, "twa-manifest.json");
 const checksumPath = join(androidDir, "manifest-checksum.txt");
 const outDir = resolve(ROOT, String(args.out ?? "build/android"));
 const logPath = join(outDir, "bubblewrap-build.log");
 
 if (!existsSync(manifestPath)) {
-  fail("android/twa-manifest.json نیست. اول: npm run android:generate");
+  fail("android-twa-legacy/twa-manifest.json نیست. اول: npm run android:generate");
 }
 
 // ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ const expectedChecksum = manifestChecksum(manifestText);
 const storedChecksum = existsSync(checksumPath) ? readFileSync(checksumPath, "utf8").trim() : "";
 if (storedChecksum !== expectedChecksum) {
   fail(
-    "android/manifest-checksum.txt با twa-manifest.json یکی نیست.\n" +
+    "android-twa-legacy/manifest-checksum.txt با twa-manifest.json یکی نیست.\n" +
       "  Bubblewrap در این حالت تعاملی می‌پرسد و در CI معلق می‌ماند.\n" +
       "  اجرا کنید: npm run android:sync",
   );

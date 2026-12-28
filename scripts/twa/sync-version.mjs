@@ -7,7 +7,7 @@
 //   npm run android:sync -- --key-alias prod # اگر نامِ alias در keystore چیز دیگری است
 //
 // چرا لازم است؟ Bubblewrap هنگامِ `build` محتوای twa-manifest.json را با
-// android/manifest-checksum.txt مقایسه می‌کند و اگر یکی نباشد، **تعاملی** می‌پرسد که پروژه
+// android-twa-legacy/manifest-checksum.txt مقایسه می‌کند و اگر یکی نباشد، **تعاملی** می‌پرسد که پروژه
 // به‌روز شود یا نه؛ در CI این پرسش یعنی گیرکردن. پس هر بار که نسخه را عوض می‌کنیم، checksum
 // را هم با همان الگوریتم (SHA-1) از نو می‌نویسیم.
 
@@ -28,7 +28,7 @@ import {
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = parseArgs();
 
-const manifestPath = resolve(ROOT, String(args.manifest ?? "android/twa-manifest.json"));
+const manifestPath = resolve(ROOT, String(args.manifest ?? "android-twa-legacy/twa-manifest.json"));
 const packagePath = resolve(ROOT, String(args.package ?? "package.json"));
 const checksumPath = resolve(dirname(manifestPath), "manifest-checksum.txt");
 
