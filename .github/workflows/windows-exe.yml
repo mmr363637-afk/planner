@@ -61,6 +61,7 @@ jobs:
         shell: bash
         run: |
           cd desktop
+          npm pkg set version="$EXE_VERSION"
           ls -la build/ || true
           file build/icon.ico || true
           npm install --no-audit --no-fund 2>&1 | tee ../exe-install.log
