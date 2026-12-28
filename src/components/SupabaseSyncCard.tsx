@@ -6,6 +6,7 @@ import { saveHistory } from "../lib/history";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStore } from "../store";
 import { Button, Card } from "./ui";
+import FileTransferBox from "./FileTransferBox";
 import {
   syncScope,
   acknowledgeRemote,
@@ -200,6 +201,7 @@ export default function SupabaseSyncCard() {
             setMsg({ text: "پیکربندی ذخیره شد — اتصال خودکار انجام می‌شود…" });
           }}
         />
+        <div className="mt-3"><FileTransferBox /></div>
         {msg && <Note msg={msg} />}
       </Card>
     );
@@ -252,6 +254,7 @@ export default function SupabaseSyncCard() {
           <div className="flex flex-wrap gap-2 mt-2"><Button size="sm" disabled={busy} onClick={()=>resolveRemote(true)}>انتخاب نسخهٔ ابر</Button><Button size="sm" variant="secondary" disabled={busy} onClick={()=>resolveRemote(false)}>نگه‌داشتن نسخهٔ محلی روی ابر</Button><Button size="sm" variant="ghost" onClick={()=>setRemotePreview(null)}>انصراف</Button></div>
         </div>}
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={state.settings.supabase?.autoSync !== false} onChange={e=>updateSettings({supabase:{...state.settings.supabase,autoSync:e.target.checked}})}/>ارسال خودکار تغییرات با کنترل تعارض</label>
+        <FileTransferBox />
         {/* اتصال ایمیل / ورود روی دستگاه دیگر */}
         {!identity?.email && (
           <button type="button" className="text-[11px] text-teal-600 dark:text-teal-400 text-right hover:underline" onClick={() => { setEmailOpen((v) => !v); setOtpOpen(false); }}>
