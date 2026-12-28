@@ -283,6 +283,22 @@ npm run preview    # سرو خروجی ساخته‌شده
 
 ## نصب روی اندروید
 
+### اپلیکیشن کاملِ اندروید (Capacitor) — مسیر پیشنهادی
+
+کلِ وب‌اپ داخلِ APK بسته‌بندی می‌شود و اپ **کاملاً روی گوشی** اجرا می‌شود (بدون اینترنت
+و بدون وابستگی به سایت)؛ داده‌ها، بانکِ سؤال، مایندمپ‌ها، ویدیوهای راهنما و موتورِ OCR
+همگی داخلِ خودِ APK هستند — مثل اپ‌های معمولی. پروژه در `android/` (Capacitor) و
+اسکریپت‌ها در [`scripts/capacitor/`](scripts/capacitor) هستند. ساخت با GitHub Actions
+انجام می‌شود: تب **Actions** → «Build Android APK (Capacitor)» → **Run workflow**؛ خروجی
+در بخشِ Artifacts همان اجرا قرار می‌گیرد (`planner-<version>-capacitor-<release|debug>.apk`).
+
+برای امضای **دائمی** (تا نسخه‌های بعدی روی نصبِ قبلی آپدیت شوند) Secretهای
+`ANDROID_KEYSTORE_BASE64` و `ANDROID_KEYSTORE_PASSWORD` (و اختیاری `ANDROID_KEY_ALIAS`)
+را در تنظیماتِ ریپو ثبت کنید؛ بدونِ آن‌ها workflow نسخهٔ آزمایشیِ debug می‌سازد که فقط
+برای تستِ اولیه مناسب است. ساختِ محلی (با **JDK 21** — الزامِ Capacitor 8):
+`npm run cap:build` (build وب + sync) و سپس `./gradlew assembleRelease` در پوشهٔ `android/`
+(با `keystore.properties` — قالبش در `android/app/build.gradle` مستند شده است).
+
 ### ۱) نصبِ PWA (بدونِ APK — همین حالا کار می‌کند)
 
 1. `docs/` را روی هر هاست HTTPS قرار دهید (یا `npm run preview` روی شبکه محلی).
