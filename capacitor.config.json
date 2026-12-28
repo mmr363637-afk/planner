@@ -1,0 +1,8 @@
+{
+  "appId": "ir.mahdimr.planner",
+  "appName": "برنامه‌ریز مطالعه",
+  "webDir": "docs",
+  "server": {
+    "androidScheme": "https"
+  }
+}

@@ -19,8 +19,8 @@ const SITE = "https://mmr363637-afk.github.io/planner/";
 const PACKAGE_ID = "ir.mahdimr.planner";
 
 const pkg = JSON.parse(readFileSync("package.json", "utf8")) as { version: string };
-const twa = JSON.parse(readFileSync("android/twa-manifest.json", "utf8")) as Record<string, any>;
-const gradle = readFileSync("android/app/build.gradle", "utf8");
+const twa = JSON.parse(readFileSync("android-twa-legacy/twa-manifest.json", "utf8")) as Record<string, any>;
+const gradle = readFileSync("android-twa-legacy/app/build.gradle", "utf8");
 const webManifest = JSON.parse(readFileSync("docs/manifest.webmanifest", "utf8")) as Record<string, any>;
 
 /** روی فایل و زیرپوشه‌ها می‌گردد و مسیرِ همهٔ فایل‌ها را برمی‌گرداند */
@@ -61,9 +61,9 @@ describe("پروژهٔ اندروید (TWA) — هم‌گام با PWA", () => {
   it("manifest-checksum.txt دقیقاً SHA-1 فایلِ twa-manifest.json است", () => {
     // Bubblewrap اگر این دو یکی نباشند، هنگامِ build تعاملی می‌پرسد و در CI گیر می‌کند.
     const checksum = createHash("sha1")
-      .update(readFileSync("android/twa-manifest.json"))
+      .update(readFileSync("android-twa-legacy/twa-manifest.json"))
       .digest("hex");
-    expect(readFileSync("android/manifest-checksum.txt", "utf8").trim()).toBe(checksum);
+    expect(readFileSync("android-twa-legacy/manifest-checksum.txt", "utf8").trim()).toBe(checksum);
   });
 
   it("آیکون‌های اعلام‌شده در PWA واقعاً در بیلدِ منتشرشده هستند", () => {
@@ -95,7 +95,7 @@ describe("پروژهٔ اندروید (TWA) — هم‌گام با PWA", () => {
   });
 
   it("پروژه با تنظیماتِ درستِ Gradle ساخته شده (بدون jcenter و با SDK سازگار)", () => {
-    const rootGradle = readFileSync("android/build.gradle", "utf8");
+    const rootGradle = readFileSync("android-twa-legacy/build.gradle", "utf8");
     expect(rootGradle).not.toContain("jcenter()"); // jcenter خاموش است و ساخت را می‌شکند
     expect(rootGradle).toContain("mavenCentral()");
     expect(gradle).toMatch(/compileSdkVersion 3[4-9]/);
@@ -106,7 +106,7 @@ describe("پروژهٔ اندروید (TWA) — هم‌گام با PWA", () => {
   });
 
   it("سخت‌سازیِ CI روی پروژه هست (وگرنه release در Actions می‌شکند)", () => {
-    const properties = readFileSync("android/gradle.properties", "utf8");
+    const properties = readFileSync("android-twa-legacy/gradle.properties", "utf8");
     // ۱٫ حافظهٔ Gradle: 1536m برای R8/dex کم است
     expect(properties).toMatch(/org\.gradle\.jvmargs=-Xmx3g/);
     expect(properties).toContain("android.suppressUnsupportedCompileSdk=36");

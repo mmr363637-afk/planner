@@ -39,3 +39,8 @@ android/app/build/
 android/app-release-*.apk
 android/*.aab
 build/android/
+
+# Capacitor — فایلِ امضا و اطلاعاتش هرگز commit نمی‌شوند
+android/keystore.properties
+ANDROID-SIGNING-INFO.txt
+ANDROID_KEYSTORE_BASE64.txt

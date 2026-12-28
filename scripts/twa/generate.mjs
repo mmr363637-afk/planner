@@ -222,7 +222,7 @@ const publicManifestUrl = new URL(
   String(args.manifest ?? process.env.TWA_MANIFEST_URL ?? DEFAULT_MANIFEST_URL),
 );
 const publicBase = new URL(".", publicManifestUrl);
-const outDir = resolve(ROOT, String(args.out ?? "android"));
+const outDir = resolve(ROOT, String(args.out ?? "android-twa-legacy"));
 const packageId = String(args["package-id"] ?? DEFAULT_PACKAGE_ID);
 const keyAlias = String(args["key-alias"] ?? DEFAULT_KEY_ALIAS);
 

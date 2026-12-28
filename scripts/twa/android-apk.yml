@@ -157,7 +157,7 @@ jobs:
             fi
           fi
           npm run android:sync -- --version "$VERSION"
-          CODE=$(node -p "require('./android/twa-manifest.json').appVersionCode")
+          CODE=$(node -p "require('./android-twa-legacy/twa-manifest.json').appVersionCode")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "version_code=$CODE" >> "$GITHUB_OUTPUT"
           echo "نسخه: $VERSION (versionCode: $CODE)"
@@ -172,7 +172,7 @@ jobs:
           export NODE_PATH="$(npm root -g)"
           node scripts/twa/generate.mjs --manifest "$MANIFEST_URL"
           npm run android:sync -- --version "${{ steps.version.outputs.version }}"
-          node -p "require('./android/twa-manifest.json').host"
+          node -p "require('./android-twa-legacy/twa-manifest.json').host"
 
       - name: Preflight — committed build vs Android project
         if: ${{ inputs.manifest_url == '' || inputs.manifest_url == env.DEFAULT_MANIFEST_URL }}
@@ -200,7 +200,7 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          KEYSTORE=android/android.keystore
+          KEYSTORE=android-twa-legacy/android.keystore
           rm -f "$KEYSTORE"
 
           if [ -n "${KEYSTORE_B64:-}" ]; then
@@ -252,7 +252,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('android-twa-legacy/gradle/wrapper/gradle-wrapper.properties', 'android/**/*.gradle') }}
           restore-keys: |
             gradle-${{ runner.os }}-
 
@@ -271,7 +271,7 @@ jobs:
           APK="build/android/planner-${VERSION}-${MODE}.apk"
           test -f "$APK"
 
-          EXPECTED_PKG=$(node -p "require('./android/twa-manifest.json').packageId")
+          EXPECTED_PKG=$(node -p "require('./android-twa-legacy/twa-manifest.json').packageId")
           BADGING=$("$BT/aapt2" dump badging "$APK")
           PKG=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
           CODE=$(printf '%s\n' "$BADGING" | sed -n "s/^package: name='[^']*' versionCode='\([^']*\)'.*/\1/p")
@@ -307,9 +307,9 @@ jobs:
             echo "| مورد | مقدار |"
             echo "|---|---|"
             echo "| نسخه | \`${VERSION:-—}\` (versionCode \`${{ steps.version.outputs.version_code }}\`) |"
-            echo "| بسته | \`$(node -p "require('./android/twa-manifest.json').packageId" 2>/dev/null || echo '—')\` |"
+            echo "| بسته | \`$(node -p "require('./android-twa-legacy/twa-manifest.json').packageId" 2>/dev/null || echo '—')\` |"
             echo "| حالتِ امضا | \`${MODE:-—}\` |"
-            echo "| آدرسِ اپ | \`$(node -p "require('./android/twa-manifest.json').fullScopeUrl" 2>/dev/null || echo '—')\` |"
+            echo "| آدرسِ اپ | \`$(node -p "require('./android-twa-legacy/twa-manifest.json').fullScopeUrl" 2>/dev/null || echo '—')\` |"
             echo ""
             if [ -f build/android/apk-signing-fingerprint.txt ]; then
               echo "### اثرِ انگشتِ امضا (SHA-256)"

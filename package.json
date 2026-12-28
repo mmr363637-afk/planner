@@ -19,9 +19,15 @@
     "android:install-workflow": "node scripts/twa/install-workflow.mjs",
     "android:sync": "node scripts/twa/sync-version.mjs",
     "android:preflight": "node scripts/twa/preflight.mjs",
-    "android:build": "node scripts/twa/build.mjs"
+    "android:build": "node scripts/twa/build.mjs",
+    "cap:sync": "cap sync android",
+    "cap:build": "npm run build && cap sync android",
+    "cap:open": "cap open android",
+    "android:cap:sync-version": "node scripts/capacitor/sync-version.mjs",
+    "android:cap:install-workflow": "node scripts/capacitor/install-workflow.mjs"
   },
   "dependencies": {
+    "@capacitor/core": "^9.2.1",
     "@supabase/supabase-js": "^2.116.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fas": "^1.0.0",
@@ -35,6 +41,8 @@
     "tesseract.js-core": "^6.0.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^8.7.2",
     "@electric-sql/pglite": "^0.5.8",
     "@tailwindcss/vite": "4.1.17",
     "@testing-library/react": "^16.3.3",
