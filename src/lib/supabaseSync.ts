@@ -137,6 +137,7 @@ function toIdentity(u: User): SyncIdentity {
 function toFaAuthError(error: { message?: string; code?: string } | null): string | null {
   if (!error?.message) return null;
   const m = error.message;
+  if (/account_banned/i.test(m)) return "این حساب مسدود شده است؛ سینک ابری قفل است ولی داده‌های محلی‌ات دست‌نخورده می‌مانند.";
   if (/anonymous/i.test(m) && /disabled|not enabled|provider/i.test(m)) {
     return "ورود ناشناس در پروژه‌ی Supabase غیرفعال است؛ از داشبورد → Authentication → Sign In / Providers آن را روشن کنید.";
   }

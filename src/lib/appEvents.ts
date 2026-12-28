@@ -18,3 +18,11 @@ export function openWhatsNew(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(OPEN_WHATS_NEW_EVENT));
 }
+
+/** «🔐 ورود / ثبت‌نام با شماره تلفن» — مودال شناور حساب در Shell سوار است */
+export const OPEN_AUTH_EVENT = "sp:open-auth";
+
+export function openAuthGate(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(OPEN_AUTH_EVENT));
+}
