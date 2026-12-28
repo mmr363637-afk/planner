@@ -5,8 +5,8 @@
 //    هر آپدیتِ محتوا را قفل می‌کند. پس روی هاست (فایل‌های ایستا یا هر سرورِ ساده)
 //    «شارد» می‌شود: یک `manifest.json` سبک + یک فایل برای هر مبحث.
 //  • ورود به بخش: فقط مانیفست (چند کیلوبایت). انتخاب مبحث: فقط همان یک شارد.
-//  • هیچ‌جا شاردها در IndexedDB/localStorage ذخیره نمی‌شوند؛ فقط در حافظهٔ همان
-//    نشست. خروج از آزمون/بخش، حافظهٔ موقت را پاک می‌کند. سؤال‌های تکراری در
+//  • شاردها در IndexedDB/localStorage ذخیره نمی‌شوند؛ فقط در حافظهٔ همان نشست می‌مانند
+//    (نسخهٔ دانلودشده برای حالت آفلاین در Cache Storage می‌ماند — offlineCache). خروج از آزمون/بخش، حافظهٔ موقت را پاک می‌کند. سؤال‌های تکراری در
 //    یک نشست دوباره دانلود نمی‌شوند (کش درون‌حافظه‌ای + ادغام درخواست‌های هم‌زمان).
 //  • عملکرد کاربر (پاسخ/نتیجه) کوچک است و جدا و ماندگار ذخیره می‌شود تا هیچ
 //    دادهٔ آموزشی از دست نرود — حتی وقتی متن سؤال‌ها پاک شده است.
@@ -18,6 +18,7 @@
 
 import type { BankAttempt, BankExamType, BankManifest, BankQuestion, BankSessionResult, BankTopicMeta } from "../types";
 import { BANK_SAMPLE_QUESTIONS } from "./examBankSeed";
+import { fetchWithOfflineCache } from "./offlineCache";
 import { MAX_KEY_POINTS, MAX_POINT_LENGTH, MIN_POINT_LENGTH } from "./examAnalysis";
 import { mulberry32 } from "./random";
 
@@ -131,7 +132,7 @@ async function fetchBankJson<T>(url: string, encoding: "gzip" | undefined, timeo
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: "no-cache" });
+    const res = await fetchWithOfflineCache(url, "network-first", controller.signal);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     if (encoding === "gzip") {
       const buffer = await res.arrayBuffer();
@@ -153,7 +154,7 @@ async function fetchJson<T>(url: string, timeoutMs = 12_000): Promise<T> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: "no-cache" });
+    const res = await fetchWithOfflineCache(url, "network-first", controller.signal);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return (await res.json()) as T;
   } finally {

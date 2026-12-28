@@ -8,6 +8,7 @@ import {
   type GestureStart,
   type ViewTransform,
 } from "../lib/mindmapImages";
+import { fetchWithOfflineCache } from "../lib/offlineCache";
 import { toFa } from "../lib/jalali";
 import type { MindmapRef } from "../types";
 
@@ -43,7 +44,7 @@ export function useLazyBlobImage(src: string | null, reloadNonce = 0): { url: st
     const ctrl = new AbortController();
     setUrl(null);
     setState("loading");
-    fetch(mindmapUrl(src), { signal: ctrl.signal, cache: "no-store" })
+    fetchWithOfflineCache(mindmapUrl(src), "cache-first", ctrl.signal)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.blob();

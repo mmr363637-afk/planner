@@ -886,3 +886,120 @@ input[type="number"] {
 :root[data-theme-pack="oled"] .page-backdrop { --scene-base: #ffffff; }
 :root.dark[data-theme-pack="oled"] .page-backdrop { --scene-base: #050505; }
 /* @generated:theme-packs:end */
+
+/* ═══ سیستم سینمایی (Aurora + Glass + انیمیشن) — لایهٔ ظاهری روی تم‌های موجود ═══
+   این بخش در انتهای فایل می‌نشیند تا روی پالت‌های تم (از جمله theme-pack ها) سوار شود
+   و هیچ منطق/کارت/داده‌ای را تغییر نمی‌دهد؛ فقط عمق، نور و حرکت اضافه می‌کند. */
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+}
+html { background: #edf1f7; }
+html.dark { background: #04060e; }
+
+body {
+  background-color: #edf1f7;
+  background-image:
+    radial-gradient(1100px 620px at 85% -10%, color-mix(in srgb, var(--acc-400) 26%, transparent), transparent 62%),
+    radial-gradient(900px 700px at -12% 14%, rgb(139 92 246 / 0.15), transparent 62%),
+    radial-gradient(820px 620px at 52% 118%, rgb(245 158 11 / 0.1), transparent 62%),
+    linear-gradient(180deg, #f7f9fc 0%, #eef2f8 55%, #e7edf6 100%);
+  background-attachment: fixed;
+}
+html.dark body {
+  background-color: #04060e;
+  background-image:
+    radial-gradient(1120px 660px at 85% -10%, color-mix(in srgb, var(--acc-500) 32%, transparent), transparent 64%),
+    radial-gradient(960px 760px at -12% 18%, rgb(124 58 237 / 0.26), transparent 64%),
+    radial-gradient(860px 660px at 55% 118%, rgb(217 119 6 / 0.15), transparent 64%),
+    linear-gradient(180deg, #070b16 0%, #05070f 55%, #03040a 100%);
+}
+
+/* گرین فیلم بسیار ملایم روی کل اپ — حس سینما بدون دود شدن متن */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+  opacity: 0.032;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+@media print {
+  body::after { display: none; }
+}
+
+/* کارت شیشه‌ای — برای پوسته‌ها و پنل‌های اصلی */
+.glass-panel {
+  background: color-mix(in srgb, var(--color-white, #ffffff) 74%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  border: 1px solid rgb(255 255 255 / 0.4);
+  box-shadow: 0 18px 50px -22px rgb(2 6 23 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+html.dark .glass-panel {
+  background: rgb(10 15 30 / 0.55);
+  border-color: rgb(255 255 255 / 0.1);
+  box-shadow: 0 18px 50px -22px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+/* تیتِر برند با گرادیان ملایم */
+.brand-gradient {
+  background: linear-gradient(to left, var(--acc-600), var(--acc-400) 55%, rgb(139 92 246 / 0.9));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.dark .brand-gradient {
+  background: linear-gradient(to left, var(--acc-300), var(--acc-200) 55%, rgb(196 181 253 / 0.95));
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+
+/* ورود سینمایی صفحه‌ها */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); filter: blur(3px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.animate-rise {
+  animation: rise-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* تقویت نور صحنه‌های پس‌زمینه (PageBackdrop) در هر دو تم */
+.page-backdrop__light--top {
+  background: radial-gradient(ellipse, color-mix(in srgb, var(--acc-300) 55%, transparent), transparent 66%);
+  opacity: 0.5;
+}
+.dark .page-backdrop__light { opacity: 0.17; }
+.dark .page-backdrop__light--bottom { opacity: 0.13; }
+.page-backdrop__veil {
+  background:
+    radial-gradient(95% 72% at 50% 32%, transparent 55%, color-mix(in srgb, var(--scene-base) 42%, transparent) 100%),
+    linear-gradient(to right, transparent, color-mix(in srgb, var(--scene-base) 72%, transparent) 42% 58%, transparent);
+}
+
+/* انتخاب متن، اسکرول‌بار و فوکوس — هم‌رنگ با اکسنت کاربر */
+::selection {
+  background: var(--acc-500);
+  color: #fff;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--acc-500) 55%, transparent) transparent;
+}
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--acc-500) 55%, transparent);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-track { background: transparent; }
+:focus-visible {
+  outline: 2px solid var(--acc-500);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-rise { animation: none; }
+  html { scroll-behavior: auto; }
+}

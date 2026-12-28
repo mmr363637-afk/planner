@@ -13,7 +13,7 @@ import { AMBIENT_SOUNDS } from "../lib/ambientMeta";
 import { buildICS, downloadICS, eventsFromState } from "../lib/calendar";
 import QrTransfer from "../components/QrTransfer";
 import TrashView from "../components/TrashView";
-import { notificationPermission, notify, requestNotificationPermission } from "../lib/notify";
+import { isNativeApp, notificationPermission, notify, refreshNotificationPermission, requestNotificationPermission } from "../lib/notify";
 import { usePwaInstall } from "../lib/pwaInstall";
 import AudioSettings from "../components/AudioSettings";
 import { ACCENT_PRESETS, isLightAccent } from "../lib/accent";
@@ -216,7 +216,7 @@ export default function SettingsPage() {
 
   // وضعیت مجوز را هنگام برگشتن کاربر به تب/برنامه همگام کن
   useEffect(() => {
-    const sync = () => setPerm(notificationPermission());
+    const sync = () => { void refreshNotificationPermission().then(setPerm); };
     sync();
     document.addEventListener("visibilitychange", sync);
     window.addEventListener("focus", sync);
@@ -235,12 +235,19 @@ export default function SettingsPage() {
   // کن تا کاربر با پیام گمراه‌کننده «مجوز صادر نشد» مواجه نشود.
   useEffect(() => {
     if (!s.notifications.enabled) return;
-    const p = notificationPermission();
-    if (p === "granted") return;
-    setNotif({ enabled: false });
-    if (p === "unsupported") toast("این مرورگر از اعلان پشتیبانی نمی‌کند؛ اعلان‌ها خاموش شد (در iPhone باید اپ را نصب کنی)", "🔕");
-    else if (p === "denied") toast("دسترسی اعلان در مرورگر مسدود شده؛ اعلان‌ها خاموش شد", "🔕");
-    else toast("مجوز اعلان هنوز صادر نشده؛ کلید را دوباره روشن کن تا درخواست شود", "🔕");
+    let alive = true;
+    void (async () => {
+      const p = await refreshNotificationPermission();
+      if (!alive || p === "granted") return;
+      setNotif({ enabled: false });
+      if (isNativeApp()) toast("دسترسی اعلان در تنظیمات گوشی داده نشده؛ اعلان‌ها خاموش شد", "🔕");
+      else if (p === "unsupported") toast("این مرورگر از اعلان پشتیبانی نمی‌کند؛ اعلان‌ها خاموش شد (در iPhone باید اپ را نصب کنی)", "🔕");
+      else if (p === "denied") toast("دسترسی اعلان در مرورگر مسدود شده؛ اعلان‌ها خاموش شد", "🔕");
+      else toast("مجوز اعلان هنوز صادر نشده؛ کلید را دوباره روشن کن تا درخواست شود", "🔕");
+    })();
+    return () => {
+      alive = false;
+    };
     // فقط وابسته به وضعیت کلید؛ چون setNotif/toast پایدارند
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.notifications.enabled]);
@@ -257,7 +264,7 @@ export default function SettingsPage() {
       const now = notificationPermission();
       setPerm(now);
       if (!ok) {
-        if (now === "denied") toast("دسترسی اعلان در مرورگر مسدود شده؛ از آیکون قفل/تنظیمات کنار نوار آدرس، اعلان‌ها را مجاز کن", "⚠️");
+        if (now === "denied") toast(isNativeApp() ? "دسترسی اعلان در تنظیمات گوشی مسدود شده؛ از تنظیمات سیستم مجازش کن" : "دسترسی اعلان در مرورگر مسدود شده؛ از آیکون قفل/تنظیمات کنار نوار آدرس، اعلان‌ها را مجاز کن", "⚠️");
         else if (now === "default") toast("درخواست مجوز رد شد؛ می‌توانی دوباره کلید را بزنی تا دوباره درخواست شود", "⚠️");
         else toast("مرورگر شما از اعلان پشتیبانی نمی‌کند؛ در iPhone باید اپ را نصب کنی (اشتراک‌گذاری ← افزودن به صفحه اصلی)", "⚠️");
         setNotif({ enabled: false });
@@ -287,13 +294,13 @@ export default function SettingsPage() {
       state = notificationPermission();
       setPerm(state);
       if (!ok) {
-        if (state === "denied") toast("دسترسی اعلان در مرورگر مسدود شده؛ از آیکون قفل/تنظیمات کنار نوار آدرس، اعلان‌ها را مجاز کن", "⚠️");
+        if (state === "denied") toast(isNativeApp() ? "دسترسی اعلان در تنظیمات گوشی مسدود شده؛ از تنظیمات سیستم مجازش کن" : "دسترسی اعلان در مرورگر مسدود شده؛ از آیکون قفل/تنظیمات کنار نوار آدرس، اعلان‌ها را مجاز کن", "⚠️");
         else toast("مجوز اعلان داده نشد؛ دوباره روی «ارسال اعلان تست» بزن تا دوباره درخواست شود", "⚠️");
         return;
       }
     }
     if (state === "denied") {
-      toast("دسترسی اعلان در مرورگر مسدود شده؛ از آیکون قفل/تنظیمات کنار نوار آدرس، اعلان‌ها را مجاز کن", "⚠️");
+      toast(isNativeApp() ? "دسترسی اعلان در تنظیمات گوشی مسدود شده؛ از تنظیمات سیستم مجازش کن" : "دسترسی اعلان در مرورگر مسدود شده؛ از آیکون قفل/تنظیمات کنار نوار آدرس، اعلان‌ها را مجاز کن", "⚠️");
       return;
     }
     const ok = notify("اعلان تست 🔔", "اگر این پیام را می‌بینی، اعلان‌ها به‌درستی کار می‌کنند.", "test");

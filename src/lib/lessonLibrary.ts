@@ -24,6 +24,7 @@
 // می‌کند و فقط بخشِ درسنامه‌ها پیامِ مناسب نشان می‌دهد.
 
 import { normalizeFa, scoreQuery } from "./textSearch";
+import { fetchWithOfflineCache } from "./offlineCache";
 import {
   DEFAULT_LIBRARY_BASE,
   LIBRARY_CACHE_KEY,
@@ -213,7 +214,7 @@ export async function loadLibraryManifest(opts: { force?: boolean; timeoutMs?: n
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 12_000);
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: "no-cache" });
+    const res = await fetchWithOfflineCache(url, "network-first", controller.signal);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const manifest = normalizeLibraryManifest(await res.json());
     if (!manifest) throw new Error("مانیفستِ کتابخانه نامعتبر بود");
