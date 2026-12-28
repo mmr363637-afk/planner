@@ -83,14 +83,55 @@ export function acknowledgeRemote(sb: SupabaseClient, userId: string, revision: 
   setSyncStatus({scope:key,phase:"saved",message:"نسخهٔ تأییدشدهٔ ابر ثبت شد.",at:Date.now()});
 }
 
+/**
+ * کلید ذخیره‌ی نشستِ اختصاصی برنامه‌ریز. این پروژه‌ی سوپابیس با سایت UMSA مشترک است و
+ * هر دو روی دامنه‌ی github.io هستند (localStorage بین زیرمسیرها مشترک است) — با کلید
+ * پیش‌فرض، نشستِ UMSA (مثل admin@umsa.ir) وارد برنامه‌ریز می‌شد و سینک زیر شناسه‌ی اشتباه
+ * می‌رفت و تعارض می‌داد. کلید اختصاصی این تداخل را برای همیشه می‌بندد.
+ */
+export const PLANNER_STORAGE_KEY = "planner-auth-v1";
+const PLANNER_PHONE_DOMAIN = "phone.planner.app";
+
+/** آیا نشستِ ذخیره‌شده‌ی قدیمی متعلق به برنامه‌ریز است (حساب تلفنی یا ناشناس)؟ خالص و تست‌پذیر */
+export function legacySessionBelongsToPlanner(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const parsed = JSON.parse(raw) as { user?: { email?: unknown; is_anonymous?: unknown } };
+    const u = parsed?.user;
+    if (!u || typeof u !== "object") return false;
+    if (u.is_anonymous === true) return true;
+    const email = typeof u.email === "string" ? u.email.toLowerCase() : "";
+    return email.endsWith(`@${PLANNER_PHONE_DOMAIN}`);
+  } catch {
+    return false;
+  }
+}
+
+/** مهاجرت یک‌باره‌ی نشست قدیمی برنامه‌ریز به کلید جدید (نشست UMSA دست نمی‌خورد و کپی نمی‌شود) */
+function migrateLegacyPlannerSession(cfg: SupabaseConfig): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    if (localStorage.getItem(PLANNER_STORAGE_KEY)) return;
+    const ref = new URL(cfg.url).hostname.split(".")[0];
+    const raw = localStorage.getItem(`sb-${ref}-auth-token`);
+    if (raw && legacySessionBelongsToPlanner(raw)) {
+      localStorage.setItem(PLANNER_STORAGE_KEY, raw);
+    }
+  } catch {
+    /* محیط بدون localStorage (تست/سرور) — بی‌صدا رد شو */
+  }
+}
+
 export function getSupabaseClient(cfg: SupabaseConfig): SupabaseClient {
   const key = `${cfg.url}|${cfg.anonKey}`;
   if (client && clientKey === key) return client;
+  migrateLegacyPlannerSession(cfg);
   client = createClient(cfg.url, cfg.anonKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
       detectSessionInUrl: true,
+      storageKey: PLANNER_STORAGE_KEY,
     },
   });
   clientScopes.set(client, cfg.url);
@@ -122,7 +163,15 @@ export interface SyncIdentity {
 export async function ensureSyncIdentity(sb: SupabaseClient): Promise<SyncIdentity> {
   const { data: sessionData, error: sessErr } = await sb.auth.getSession();
   const existing = sessionData?.session?.user;
-  if (existing && !sessErr) return toIdentity(existing);
+  if (existing && !sessErr) {
+    // نشستِ سایتِ دیگری روی همین پروژه (UMSA) هرگز هویت سینک برنامه‌ریز نمی‌شود —
+    // وگرنه داده زیر شناسه‌ی اشتباه می‌رود و تعارض نسخه می‌دهد.
+    if (!existing.is_anonymous && (existing.email ?? "").toLowerCase().endsWith("@umsa.ir")) {
+      try { await sb.auth.signOut(); } catch { /* خروج محلی در ادامه با نشست تازه جایگزین می‌شود */ }
+    } else {
+      return toIdentity(existing);
+    }
+  }
   const { data, error } = await sb.auth.signInAnonymously();
   if (error || !data.user) {
     throw new Error(toFaAuthError(error) ?? "ورود ناشناس ناموفق بود. Anonymous Sign-In را در داشبورد Supabase فعال کنید.");

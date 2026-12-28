@@ -28,7 +28,8 @@
         "portable",
         "nsis"
       ],
-      "artifactName": "planner-${version}-windows-${target}.${ext}"
+      "artifactName": "planner-${version}-windows-${target}.${ext}",
+      "icon": "build/icon.ico"
     },
     "portable": {
       "artifactName": "planner-${version}-windows-portable.exe"

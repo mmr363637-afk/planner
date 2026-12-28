@@ -10,12 +10,16 @@ import { Button, Card, inputClass } from "./ui";
 import { openAuthGate } from "../lib/appEvents";
 import {
   acceptedRevisionSettings,
+  acknowledgeRemote,
   fetchRemoteUpdatedAt,
   getSupabaseClient,
   getSupabaseConfig,
   isSupabaseConfigured,
+  pullStateFromCloud,
   pushStateToCloud,
+  type RemoteSnapshot,
 } from "../lib/supabaseSync";
+import { saveHistory } from "../lib/history";
 import {
   fetchLeaderboard,
   formatPhone,
@@ -58,7 +62,7 @@ function usePlannerSb(): SupabaseClient | null {
 }
 
 export default function AccountCard() {
-  const { state, updateSettings, toast } = useStore();
+  const { state, updateSettings, replaceData, toast } = useStore();
   const account = useSyncExternalStore(subscribeAccount, getAccountSnapshot, getAccountSnapshot);
   const sb = usePlannerSb();
   const [busy, setBusy] = useState(false);
@@ -71,6 +75,7 @@ export default function AccountCard() {
   const [showBoard, setShowBoard] = useState(false);
   const [board, setBoard] = useState<LeaderboardRow[]>([]);
   const [boardError, setBoardError] = useState<string | null>(null);
+  const [conflictRemote, setConflictRemote] = useState<RemoteSnapshot | null>(null);
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -124,7 +129,25 @@ export default function AccountCard() {
 
   async function handleBackup() {
     if (!sb || account.status !== "phone" || !account.userId) return;
-    const at = await pushStateToCloud(sb, account.userId, state);
+    let at: number;
+    try {
+      at = await pushStateToCloud(sb, account.userId, state);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "";
+      // تعارض یعنی روی ابر نسخه‌ای هست که این دستگاه قبلاً ندیده — خودکار جایگزین نمی‌کنیم؛
+      // انتخاب را همان‌جا به کاربر می‌دهیم (پایین کارت) تا لازم نباشد دنبال «مقایسه» بگردد.
+      if (message.includes("تعارض نسخه‌ها")) {
+        const remote = await pullStateFromCloud(sb, account.userId).catch(() => null);
+        if (remote) {
+          setConflictRemote(remote);
+          if (mounted.current) {
+            setMsg({ text: "روی ابر نسخه‌ای هست که این دستگاه ندیده است. پایین انتخاب کن کدام نسخه بماند؛ بدون انتخاب تو هیچ‌کدام جایگزین نمی‌شوند.", error: true });
+          }
+          return;
+        }
+      }
+      throw e;
+    }
     updateSettings({
       cloudProvider: "supabase",
       supabase: {
@@ -140,6 +163,48 @@ export default function AccountCard() {
     // آمار مطالعه برای رتبه‌بندی (بی‌سروصدا؛ سرور فقط مقدار بزرگ‌تر را نگه می‌دارد)
     void reportDailyStudy(sb, state.sessions).catch(() => undefined);
     void reportTopicStudy(sb, state.sessions).catch(() => undefined);
+  }
+
+  async function resolveConflict(useCloud: boolean) {
+    if (!sb || account.status !== "phone" || !account.userId || !conflictRemote) return;
+    if (state.activeSession) throw new Error("ابتدا جلسهٔ فعال را پایان بده.");
+    if (!window.confirm(useCloud
+      ? "نسخهٔ ابری جایگزین داده‌های این دستگاه شود؟ نسخهٔ فعلی این دستگاه در تاریخچه می‌ماند و قابل بازیابی است."
+      : "داده‌های این دستگاه جایگزین نسخهٔ ابری شود؟ نسخهٔ ابری قبلی در تاریخچه‌ی سرور می‌ماند.")) return;
+    if (useCloud) {
+      const ok = await replaceData(JSON.stringify(conflictRemote.state), "پیش از دریافت نسخهٔ ابری (حل تعارض بکاپ)");
+      if (!ok) throw new Error("بازخوانی دادهٔ ابری انجام نشد.");
+      acknowledgeRemote(sb, account.userId, conflictRemote.revision);
+      updateSettings({
+        cloudProvider: "supabase",
+        supabase: {
+          ...state.settings.supabase,
+          ...acceptedRevisionSettings(sb, account.userId),
+          lastSyncAt: Date.now(),
+          lastRemoteSeenAt: conflictRemote.updatedAt,
+        },
+      });
+    } else {
+      await saveHistory(conflictRemote.state, "نسخهٔ ابری پیش از جایگزینی با این دستگاه (حل تعارض بکاپ)");
+      acknowledgeRemote(sb, account.userId, conflictRemote.revision);
+      const at = await pushStateToCloud(sb, account.userId, {
+        ...state,
+        settings: { ...state.settings, supabase: { ...state.settings.supabase, ...acceptedRevisionSettings(sb, account.userId) } },
+      });
+      updateSettings({
+        cloudProvider: "supabase",
+        supabase: {
+          ...state.settings.supabase,
+          ...acceptedRevisionSettings(sb, account.userId),
+          lastSyncAt: at,
+          lastRemoteSeenAt: at,
+        },
+      });
+      setRemoteAt(at);
+    }
+    setConflictRemote(null);
+    if (mounted.current) setMsg({ text: "تعارض حل شد؛ نسخهٔ ابری و این دستگاه همگام‌اند ☁️" });
+    toast("تعارض نسخه‌ها حل شد", "☁️");
   }
 
   async function handleSaveName() {
@@ -279,6 +344,20 @@ export default function AccountCard() {
         <div className="mt-3 text-[12px] leading-relaxed p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900">
           داده‌های این دستگاه هنوز به حسابت وصل نشده‌اند. با یک دکمه روی حسابت پشتیبان بگیر تا روی دستگاه‌های
           دیگر هم با همین شماره واردشان کنی — هیچ داده‌ای پاک نمی‌شود.
+        </div>
+      )}
+
+      {conflictRemote && (
+        <div role="alert" className="mt-3 text-[12px] leading-relaxed p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
+          <p className="font-bold">☁️ دو نسخه داری — کدام بماند؟</p>
+          <p className="mt-1">این دستگاه: {toFa(state.topics.length)} مبحث، {toFa(state.sessions.length)} جلسه، {toFa(state.flashcards.length)} کارت</p>
+          <p>ابر (نسخهٔ {toFa(conflictRemote.revision)}): {toFa(conflictRemote.state.topics.length)} مبحث، {toFa(conflictRemote.state.sessions.length)} جلسه، {toFa(conflictRemote.state.flashcards.length)} کارت</p>
+          <p className="text-[11px] mt-1">با هر انتخاب، نسخهٔ کنارگذاشته‌شده در تاریخچه می‌ماند و قابل بازیابی است.</p>
+          <div className="flex flex-wrap gap-2 mt-2.5">
+            <Button size="sm" disabled={busy} onClick={() => guard(() => resolveConflict(false))}>نگه‌داشتن این دستگاه روی ابر</Button>
+            <Button size="sm" variant="outline" disabled={busy} onClick={() => guard(() => resolveConflict(true))}>دریافت نسخهٔ ابر</Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => setConflictRemote(null)}>بعداً</Button>
+          </div>
         </div>
       )}
 

@@ -89,6 +89,7 @@ import {
   isValidSupabaseUrl,
   stripStateForCloud,
   getSupabaseClient,
+  legacySessionBelongsToPlanner,
 } from "../supabaseSync";
 import type { UserSettings } from "../../types";
 
@@ -304,5 +305,20 @@ describe("سازگاری با جدول قدیمی (بدون تابع اتمیک)
     expect(snap).not.toBeNull();
     expect(snap!.revision).toBe(0);
     expect(snap!.updatedAt).toBe(Date.parse("2026-09-21T10:00:00Z"));
+  });
+});
+
+describe("legacySessionBelongsToPlanner (مهاجرت نشست به کلید اختصاصی)", () => {
+  const raw = (user: unknown) => JSON.stringify({ access_token: "t", user });
+  it("phone accounts and anonymous planner sessions migrate", () => {
+    expect(legacySessionBelongsToPlanner(raw({ email: "09123456789@phone.planner.app", is_anonymous: false }))).toBe(true);
+    expect(legacySessionBelongsToPlanner(raw({ email: null, is_anonymous: true }))).toBe(true);
+  });
+  it("UMSA sessions and junk do not migrate", () => {
+    expect(legacySessionBelongsToPlanner(raw({ email: "admin@umsa.ir", is_anonymous: false }))).toBe(false);
+    expect(legacySessionBelongsToPlanner(raw({ email: "someone@example.com", is_anonymous: false }))).toBe(false);
+    expect(legacySessionBelongsToPlanner(null)).toBe(false);
+    expect(legacySessionBelongsToPlanner("not json")).toBe(false);
+    expect(legacySessionBelongsToPlanner("{}")).toBe(false);
   });
 });
