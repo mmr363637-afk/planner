@@ -24,6 +24,7 @@ import { downloadTextFile, backupFileName, backupStatus } from "../lib/backup";
 import { JALALI_MONTHS, formatJalaliLong, toDateKey, toFa, todayKey } from "../lib/jalali";
 import { formatBirthday, isValidBirthday } from "../lib/birthday";
 import { APP_VERSION, faVersion } from "../lib/appVersion";
+import { RELEASES_PAGE_URL, fetchLatestDownloads, formatDownloadSize, loadCachedDownloads, type AppDownloadInfo } from "../lib/appDownloads";
 import { POMODORO_PRESETS, matchPomodoroPreset } from "../lib/pomodoroPresets";
 import { cn } from "../utils/cn";
 import { DEFAULT_SETTINGS, type ExamTimerSettings, type NotificationSettings } from "../types";
@@ -106,7 +107,62 @@ function InstallCard() {
           از منوی مرورگر (⋮) گزینه‌ی <b>«نصب برنامه» / «افزودن به صفحه اصلی»</b> را بزن.
         </p>
       )}
+      <AppDownloadsRow />
     </Card>
+  );
+}
+
+/** لینک مستقیم دانلود آخرین نسخه‌ها (APK اندروید و EXE ویندوز) از GitHub Release */
+function AppDownloadsRow() {
+  const [info, setInfo] = useState<AppDownloadInfo | null>(() => loadCachedDownloads());
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const ctrl = new AbortController();
+    fetchLatestDownloads(ctrl.signal)
+      .then((d) => { if (alive) setInfo(d); })
+      .catch(() => { if (alive) setFailed(true); });
+    return () => { alive = false; ctrl.abort(); };
+  }, []);
+
+  const linkCls =
+    "mt-2 w-full inline-flex items-center justify-center gap-2 font-medium transition-colors select-none text-xs px-3 py-2 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50";
+
+  return (
+    <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/60">
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[13px] font-bold text-slate-800 dark:text-slate-100">📥 دانلود مستقیم آخرین نسخه</div>
+        {info && (
+          <span className="text-[11px] text-slate-400 shrink-0">
+            نسخه {toFa(info.version)}{info.publishedAt ? ` · ${formatJalaliLong(toDateKey(new Date(info.publishedAt)), false)}` : ""}
+          </span>
+        )}
+      </div>
+      {info?.apk ? (
+        <a href={info.apk.url} className={linkCls} download>
+          📱 اندروید — APK مستقیم{info.apk.size ? ` (${formatDownloadSize(info.apk.size)})` : ""}
+        </a>
+      ) : null}
+      {info?.exe ? (
+        <a href={info.exe.url} className={linkCls} download>
+          💻 ویندوز — EXE مستقیم{info.exe.size ? ` (${formatDownloadSize(info.exe.size)})` : ""}
+        </a>
+      ) : null}
+      {!info?.apk && !info?.exe && (
+        <a href={(info?.pageUrl ?? RELEASES_PAGE_URL)} target="_blank" rel="noreferrer" className={linkCls}>
+          📦 مشاهدهٔ همهٔ دانلودها در گیت‌هاب
+        </a>
+      )}
+      {(info?.apk || info?.exe) && (
+        <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
+          نصب APK از مرورگر رو گوشی هشدار Play Protect می‌دهد (چون از پلی نیست)؛ ویندوز هم برای EXE بدون امضای دیجیتال، SmartScreen نشان می‌دهد. هر دو را «با این حال نصب کن» بزن.
+          {info?.aab ? " نسخهٔ مخصوص انتشار در گوگل‌پلی (AAB) هم در صفحهٔ Release موجود است." : ""}
+        </p>
+      )}
+      {!info && failed && (
+        <p className="text-[10px] text-slate-400 mt-1.5 leading-relaxed">لینک‌ها بار نشدند (شبکه/محدودیت) — از دکمهٔ بالا به صفحهٔ Release برو.</p>
+      )}
+    </div>
   );
 }
 

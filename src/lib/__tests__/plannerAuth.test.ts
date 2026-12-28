@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import {
   aggregateDailySeconds,
+  aggregateTopicSeconds,
   formatPhone,
+  isAccountGateBlocked,
   isPremiumActive,
   normalizePhone,
   phoneOfUser,
@@ -126,6 +128,30 @@ describe("aggregateDailySeconds", () => {
     expect(rows).toContainEqual({ day: "2026-12-20", seconds: 4500 });
     expect(rows).toContainEqual({ day: "2026-12-21", seconds: 86400 });
     expect(rows.some((r) => r.day === "2020-01-01")).toBe(false);
+  });
+});
+
+describe("isAccountGateBlocked (قفل امکانات ویژه)", () => {
+  it("blocks guests and legacy anonymous accounts only", () => {
+    expect(isAccountGateBlocked("guest")).toBe(true);
+    expect(isAccountGateBlocked("anon")).toBe(true);
+    expect(isAccountGateBlocked("phone")).toBe(false);
+    expect(isAccountGateBlocked("unknown")).toBe(false);
+  });
+});
+
+describe("aggregateTopicSeconds", () => {
+  it("sums study seconds per topic, skips topic-less sessions, sorts descending", () => {
+    const rows = aggregateTopicSeconds([
+      session({ id: "a", topicId: "t-surgery", durationMinutes: 40 }),
+      session({ id: "b", topicId: "t-surgery", durationMinutes: 20 }),
+      session({ id: "c", topicId: "t-cardio", durationMinutes: 90 }),
+      session({ id: "d", topicId: null, durationMinutes: 600 }),
+    ]);
+    expect(rows).toEqual([
+      { topicKey: "t-cardio", seconds: 5400 },
+      { topicKey: "t-surgery", seconds: 3600 },
+    ]);
   });
 });
 

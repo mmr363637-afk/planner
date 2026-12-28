@@ -14,6 +14,7 @@ import { phaseDurationMs, phaseElapsedMs, totalStudyMs } from "../lib/sessionTim
 import { cn } from "../utils/cn";
 import FocusTree from "../components/FocusTree";
 import VoiceLog from "../components/VoiceLog";
+import { useRequireLogin } from "../components/LoginGate";
 import NotesPanel from "../components/NotesPanel";
 import TestLogModal from "../components/TestLogModal";
 // ⚡ ابزارهای سنگین (تماشای آسمان، متن‌خوان، اتاق دونفره) فقط با باز کردنشان لود می‌شوند
@@ -121,6 +122,7 @@ function StartView() {
   const [readerOpen, setReaderOpen] = useState(false);
   const [roomOpen, setRoomOpen] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const requireLogin = useRequireLogin();
   const today = todayKey();
   const golden = useMemo(() => goldenHours(state.sessions).bestWindow, [state.sessions]);
   const goldenNow = golden != null && new Date().getHours() >= golden.startHour && new Date().getHours() < golden.endHour;
@@ -274,7 +276,7 @@ function StartView() {
         <Button size="lg" className="w-full" disabled={topicId === undefined} onClick={() => { if (topicId !== undefined) startSession(topicId, mode, selectedTask?.id); }}>
           <PlayIcon size={20} /> شروع {mode === "pomodoro" ? "پومودورو" : "مطالعه"}
         </Button>
-        <Button variant="secondary" className="w-full" onClick={() => setVoiceOpen(true)}>
+        <Button variant="secondary" className="w-full" onClick={() => { if (requireLogin("یادداشت صوتی")) setVoiceOpen(true); }}>
           🎙️ قبلاً خوندم؛ با صدا ثبتش کن
         </Button>
       </div>

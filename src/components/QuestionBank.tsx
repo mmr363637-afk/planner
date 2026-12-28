@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLookups, useStore } from "../store";
+import { LoginLockModal, useLoginBlocked } from "./LoginGate";
 import { Button, Card, Chip, Modal, inputClass } from "./ui";
 import { questionIsValid } from "../lib/cardQuiz";
 import { aiConfigured, subscribeAiConfig } from "../lib/ai";
@@ -14,7 +15,7 @@ import { cn } from "../utils/cn";
  * هر سؤال شناسهٔ پایدار و link به کارت مبدأ دارد؛ ویرایش کارت، سؤالش را کهنه می‌کند
  * و اینجا می‌شود بازسازی/حذف/علامت‌گذاری کرد. سابقهٔ پاسخ‌ها هم از خاموشی درنمی‌آید.
  */
-export default function QuestionBank({ open, onClose }: { open: boolean; onClose: () => void }) {
+function QuestionBankInner({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { state, flagCardQuestion, deleteCardQuestion, prepareCardQuestions, saveCardQuestions, toast } = useStore();
   const { topicById } = useLookups();
   const [filter, setFilter] = useState<"all" | "flagged" | "stale" | "weak">("all");
@@ -253,4 +254,13 @@ export default function QuestionBank({ open, onClose }: { open: boolean; onClose
       </div>
     </Modal>
   );
+}
+
+/** بانک سؤالِ ساخته‌شده از محتوای اپ است و نیازمند حساب تلفنی */
+export default function QuestionBank(props: { open: boolean; onClose: () => void }) {
+  const blocked = useLoginBlocked();
+  if (props.open && blocked) {
+    return <LoginLockModal open onClose={props.onClose} feature="بانک سؤال" icon="🧠" hint="بانک سؤال و آزمون‌های آماده‌ی اپ با حساب تلفنی باز می‌شوند. ساخت فلش‌کارتِ شخصی همچنان آزاد و بدون ورود است." />;
+  }
+  return <QuestionBankInner {...props} />;
 }

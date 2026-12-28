@@ -399,3 +399,61 @@ grant execute on function public.admin_set_user_role(uuid, text) to authenticate
 revoke all on function public.handle_planner_new_user() from public, anon, authenticated;
 
 commit;
+
+-- =====================================================================
+-- افزوده‌ی ۱٫۳۲: مجموع مطالعه به‌ازای هر مبحث (topic_key = شناسه‌ی مبحث در اپ)
+-- اپ هنگام پشتیبان‌گیری روی حساب، جمع ثانیه‌های هر مبحث را با RPC زیر گزارش می‌کند
+-- (سرور فقط مقدار بزرگ‌تر را نگه می‌دارد) تا در آینده — مثلاً «جراحی چقدر خوانده شده» —
+-- سمت سرور/پنل مدیریت قابل مشاهده باشد. عنوان مبحث در خودِ اپ از روی شناسه پیدا می‌شود.
+-- =====================================================================
+begin;
+
+create table if not exists public.topic_study_totals (
+  user_id uuid not null references auth.users (id) on delete cascade,
+  topic_key text not null check (char_length(topic_key) between 1 and 128),
+  seconds int not null default 0 check (seconds >= 0 and seconds <= 31536000),
+  updated_at timestamptz not null default now(),
+  primary key (user_id, topic_key)
+);
+
+alter table public.topic_study_totals enable row level security;
+
+drop policy if exists "topic_totals_select_own_or_admin" on public.topic_study_totals;
+create policy "topic_totals_select_own_or_admin"
+  on public.topic_study_totals for select to authenticated
+  using (auth.uid() = user_id or public.is_planner_admin());
+
+revoke all on public.topic_study_totals from anon;
+revoke insert, update, delete on public.topic_study_totals from authenticated;
+grant select on public.topic_study_totals to authenticated;
+
+create or replace function public.report_topic_seconds(p_topic_key text, p_seconds int)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := auth.uid();
+  v_stored int;
+  v_key text := btrim(coalesce(p_topic_key, ''));
+begin
+  if uid is null then raise exception 'not_authenticated'; end if;
+  if v_key !~ '^[A-Za-z0-9:_-]{1,128}$' then raise exception 'invalid_topic_key'; end if;
+  if p_seconds is null or p_seconds < 0 or p_seconds > 31536000 then raise exception 'invalid_seconds'; end if;
+  if exists (select 1 from public.profiles p where p.user_id = uid and p.banned_at is not null) then
+    raise exception 'account_banned';
+  end if;
+  insert into public.topic_study_totals (user_id, topic_key, seconds, updated_at)
+  values (uid, v_key, p_seconds, now())
+  on conflict (user_id, topic_key) do update
+    set seconds = greatest(public.topic_study_totals.seconds, excluded.seconds),
+        updated_at = now()
+  returning seconds into v_stored;
+  return jsonb_build_object('topic_key', v_key, 'seconds', v_stored);
+end;
+$$;
+revoke all on function public.report_topic_seconds(text, int) from public, anon;
+grant execute on function public.report_topic_seconds(text, int) to authenticated;
+
+commit;

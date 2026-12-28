@@ -19,6 +19,7 @@ import { BulkAddCuratedButton } from "./BulkAddCuratedButton";
 export { BulkAddCuratedButton } from "./BulkAddCuratedButton";
 import CardPackageModal from "./CardPackageModal";
 import QuestionBank from "./QuestionBank";
+import { useRequireLogin } from "./LoginGate";
 import { useNav } from "../nav";
 import ExamBank from "./ExamBank";
 import SessionSetup from "./SessionSetup";
@@ -167,6 +168,7 @@ export default function FlashcardsView({ initialTopicId, initialMode }: { initia
   const [tab, setTab] = useState<"decks" | "all">("decks");
   const [audioOpen, setAudioOpen] = useState(false);
   const [audioScope, setAudioScope] = useState<string | undefined>(undefined);
+  const requireLogin = useRequireLogin();
   const groups = classifyCards(state.flashcards, today);
   const dueCount = groups.overdue.length + groups.due.length;
   const needsCheckCount = state.flashcards.filter((c) => c.needsCheck).length;
@@ -317,7 +319,7 @@ export default function FlashcardsView({ initialTopicId, initialMode }: { initia
         className="w-full mb-4"
         onClick={() => {
           setAudioScope(undefined);
-          setAudioOpen(true);
+          if (requireLogin("استودیوی صوتی")) setAudioOpen(true);
         }}
         title="مرور صوتی کارت‌ها با موتور گفتار گوشی یا موتور آفلاین دلخواه"
       >
@@ -372,7 +374,7 @@ export default function FlashcardsView({ initialTopicId, initialMode }: { initia
           onAudioDeck={(deck) => {
             // مبحثِ همان مجموعه در استودیوی صوتی انتخاب می‌شود
             setAudioScope(deck.key);
-            setAudioOpen(true);
+            if (requireLogin("استودیوی صوتی")) setAudioOpen(true);
           }}
         />
       ) : (
@@ -671,6 +673,7 @@ function DeckCard({
 
 function DeckDetail({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   const { state, addFlashcard, importCuratedCards, updateFlashcard, deleteFlashcard, toggleCardNeedsCheck, toast, importedCuratedKeys, existingCardFronts } = useStore();
+  const requireLogin = useRequireLogin();
   const { subjectOfTopic } = useLookups();
   /** تیک‌های بانک: کلید «packId#index» */
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -711,6 +714,7 @@ function DeckDetail({ deck, onClose }: { deck: Deck; onClose: () => void }) {
   };
 
   const doImport = () => {
+    if (!requireLogin("کارت‌های منتخب اپ")) return;
     const byPack = new Map<string, number[]>();
     for (const key of checked) {
       const [packId, idx] = [key.slice(0, key.lastIndexOf("#")), Number(key.slice(key.lastIndexOf("#") + 1))];
@@ -930,12 +934,14 @@ function ManageCards() {
   const [noteFilter, setNoteFilter] = useState<"all" | "note" | "bookmark" | "highlight" | "orphan">("all");
   const [packageOpen, setPackageOpen] = useState(false);
   const [bankOpen, setBankOpen] = useState(false);
+  const requireLogin = useRequireLogin();
   // میان‌بُرهای منوی ☰: «سؤال‌های فلش‌کارت» و «بانکِ سؤال» مستقیم باز شوند
   const nav = useNav();
   useEffect(() => {
     if (!nav.open) return;
-    if (nav.open === "qbank") setBankOpen(true);
-    else if (nav.open === "exambank") setExamBankOpen(true);
+    if (nav.open === "qbank") { if (requireLogin("بانک سؤال")) setBankOpen(true); }
+    else if (nav.open === "exambank") { if (requireLogin("بانک آزمون")) setExamBankOpen(true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nav.open]);
   const [examBankOpen, setExamBankOpen] = useState(false);
   const [editing, setEditing] = useState<Flashcard | null>(null);
@@ -1037,10 +1043,10 @@ function ManageCards() {
           <Button size="sm" variant="outline" title="ورود/خروجی مبحث‌محور با حفظ ساختار برای اشتراک‌گذاری" onClick={() => setPackageOpen(true)}>
             📦 بسته
           </Button>
-          <Button size="sm" variant="outline" title="سؤال‌های چهارگزینه‌ای/جاخالیِ ساخته‌شده از کارت‌ها" onClick={() => setBankOpen(true)}>
+          <Button size="sm" variant="outline" title="سؤال‌های چهارگزینه‌ای/جاخالیِ ساخته‌شده از کارت‌ها" onClick={() => { if (requireLogin("بانک سؤال")) setBankOpen(true); }}>
             🧠 سؤال‌ها
           </Button>
-          <Button size="sm" variant="outline" title="بانک سؤال پره‌انترنی/دستیاری (آنلاین، مبحث‌محور)" onClick={() => setExamBankOpen(true)}>
+          <Button size="sm" variant="outline" title="بانک سؤال پره‌انترنی/دستیاری (آنلاین، مبحث‌محور)" onClick={() => { if (requireLogin("بانک آزمون")) setExamBankOpen(true); }}>
             🏥 بانک آزمون
           </Button>
           <Button size="sm" variant="outline" onClick={() => setBulkOpen(true)}>

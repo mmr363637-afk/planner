@@ -1,0 +1,104 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# ساخت EXE ویندوز برای «برنامه‌ریز مطالعه» — پوسته‌ی Electron دورِ خروجی وب
+#
+# اجرا:
+#   • دستی: Actions → «Build Windows EXE (Electron)» → Run workflow
+#           (اختیاری: انتشار EXE به‌عنوان دارایی در GitHub Release همان نسخه)
+#
+# خروجی: planner-<version>-windows-portable.exe و نصب‌کننده‌ی NSIS
+#        در Artifacts همان اجرا (و در Release، اگر publish_release انتخاب شود).
+#
+# نکته: EXE بدون گواهی امضای کد ساخته می‌شود؛ ویندوز برایش SmartScreen نشان
+# می‌دهد (More info → Run anyway). با گواهی (هزینه‌دار) این هشدار حذف می‌شود.
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: Build Windows EXE (Electron)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "ضمیمه‌کردن EXE به GitHub Release همان نسخه"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ساخت EXE ویندوز
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write # فقط برای ضمیمه‌کردن EXE به Release (در صورت انتخاب)
+
+    steps:
+      - name: دریافتِ کد
+        uses: actions/checkout@v4
+
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: نصبِ وابستگی‌ها و ساختِ وب داخل desktop/app
+        shell: bash
+        run: |
+          npm ci --no-audit --no-fund
+          npx vite build --outDir desktop/app --emptyOutDir
+          test -f desktop/app/index.html && echo "web build ok" && ls desktop/app | head
+
+      - name: تعیینِ نسخهٔ خروجی
+        shell: bash
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          echo "EXE_VERSION=${VERSION#v}" >> "$GITHUB_ENV"
+
+      - name: نصب Electron و ساخت EXE
+        shell: bash
+        run: |
+          cd desktop
+          npm install --no-audit --no-fund
+          npx electron-builder --win portable nsis --publish never
+          ls -lh dist
+
+      - name: آماده‌سازیِ فایلِ خروجی
+        shell: bash
+        run: |
+          mkdir -p build/windows
+          cp desktop/dist/*.exe build/windows/
+          ls -lh build/windows
+          FIRST_EXE=$(ls build/windows/*.exe | head -1)
+          echo "EXE_FIRST=$FIRST_EXE" >> "$GITHUB_ENV"
+
+      - name: خلاصهٔ اجرا
+        shell: bash
+        run: |
+          {
+            echo "## 💻 EXE ویندوز (Electron)"
+            echo ""
+            echo "| مورد | مقدار |"
+            echo "|---|---|"
+            echo "| نسخه | ${EXE_VERSION} |"
+            echo "| خروجی | portable + نصب‌کننده‌ی NSIS |"
+            echo "| اجرا | آفلاین؛ داده‌ها در پروفایل Electron روی همین کامپیوتر |"
+            echo "| هشدار | بدون امضای دیجیتال، SmartScreen یک‌بار نشان داده می‌شود |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: آپلودِ EXE به‌عنوان Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: planner-exe-${{ env.EXE_VERSION }}-windows
+          path: build/windows/*.exe
+          if-no-files-found: error
+
+      - name: ضمیمه‌کردن به GitHub Release
+        if: ${{ inputs.publish_release }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.EXE_VERSION }}
+          name: نسخهٔ ${{ env.EXE_VERSION }}
+          files: build/windows/*.exe

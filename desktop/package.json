@@ -1,0 +1,44 @@
+{
+  "name": "planner-desktop",
+  "version": "1.32.0",
+  "private": true,
+  "description": "برنامه‌ریز مطالعه — نسخه‌ی دسکتاپ ویندوز (Electron)",
+  "main": "main.cjs",
+  "scripts": {
+    "dist": "electron-builder --win portable nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ir.mahdimr.planner",
+    "productName": "برنامه‌ریز مطالعه",
+    "copyright": "Copyright © برنامه‌ریز مطالعه",
+    "files": [
+      "main.cjs",
+      "package.json",
+      "app/**"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        "portable",
+        "nsis"
+      ],
+      "artifactName": "planner-${version}-windows-${target}.${ext}"
+    },
+    "portable": {
+      "artifactName": "planner-${version}-windows-portable.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "برنامه‌ریز مطالعه"
+    }
+  }
+}

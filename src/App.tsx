@@ -59,7 +59,7 @@ import { cn } from "./utils/cn";
 import { acceptedRevisionSettings, ensureSyncIdentity, getSupabaseClient, getSupabaseConfig, isSupabaseConfigured, pushStateToCloud, shouldAutoConnect } from "./lib/supabaseSync";
 import AuthModalHost from "./components/AuthModal";
 import { openAuthGate } from "./lib/appEvents";
-import { aggregateDailySeconds, getAccountSnapshot, initPlannerAccount, reportDailyStudy, subscribeAccount } from "./lib/plannerAuth";
+import { aggregateDailySeconds, getAccountSnapshot, initPlannerAccount, reportDailyStudy, reportTopicStudy, subscribeAccount } from "./lib/plannerAuth";
 import type { ActiveSession, AppState, PomodoroSettings } from "./types";
 
 const TABS: { id: Tab; label: string; icon: () => ReactElement }[] = [
@@ -412,6 +412,8 @@ function useStudyReporting() {
         const fingerprint = JSON.stringify(aggregateDailySeconds(recent));
         if (fingerprint === lastReportedRef.current) return;
         await reportDailyStudy(sb, recent);
+        // مجموع مطالعه‌ی هر مبحث هم روی حساب ذخیره می‌شود (مثلاً «جراحی چقدر خوانده شده»)
+        await reportTopicStudy(sb, sessionsRef.current).catch(() => undefined);
         lastReportedRef.current = fingerprint;
       } catch {
         /* گزارش رتبه‌بندی هرگز نباید اپ را متوقف کند */
