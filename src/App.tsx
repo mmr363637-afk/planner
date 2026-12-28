@@ -44,8 +44,9 @@ function PageSkeleton() {
     </div>
   );
 }
-import { beep, notify } from "./lib/notify";
+import { beep, initNativeNotifications, isNativeApp, notify, refreshNotificationPermission, syncNativeSchedules, type NativeScheduleItem } from "./lib/notify";
 import { applyAccentColor } from "./lib/accent";
+import { syncStatusBarTheme } from "./lib/statusBar";
 import { applyThemePack, themePackBackground } from "./lib/themePacks";
 import { setReviewBadge } from "./lib/appBadge";
 import { backupFileName, downloadTextFile } from "./lib/backup";
@@ -97,6 +98,7 @@ function useTheme() {
       // هرکدام جدا در index.css تعریف شده‌اند، پس نه فلشِ رنگ داریم و نه محاسبه‌ی JS.
       applyThemePack(themePack);
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? themePackBackground(themePack, true) : (shades[600] ?? effectiveAccent));
+      void syncStatusBarTheme(dark);
     };
     apply();
     mq?.addEventListener?.("change", apply);
@@ -232,6 +234,101 @@ function useDailyReminders() {
       window.removeEventListener("focus", onVisible);
     };
   }, [state.settings.notifications, state.settings.examTimer, state.reviews, state.tasks, state.exams]);
+}
+
+
+/**
+ * اعلان‌های بومی زمان‌بندی‌شده (فقط اپ Capacitor):
+ * خلاصهٔ صبحگاهی امروز و ۶ روز آینده + یادآور امتحان‌ها با AlarmManager سیستم اجرا
+ * می‌شوند؛ یعنی حتی وقتی اپ بسته است. در وب این هوک هیچ کاری نمی‌کند و همان
+ * useDailyReminders قبلی فعال است.
+ */
+function useNativeNotificationSchedules(go: (tab: Tab) => void) {
+  const { state } = useStore();
+  const n = state.settings.notifications;
+  const examTimer = state.settings.examTimer;
+
+  // لمس اعلان ← باز شدن تب مربوطه (یک‌بار)
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    void initNativeNotifications((tab) => {
+      if (tab === "reviews" || tab === "exams" || tab === "home" || tab === "plan" || tab === "study" || tab === "stats" || tab === "settings") go(tab);
+    });
+  }, [go]);
+
+  useEffect(() => {
+    if (!isNativeApp()) return;
+    let cancelled = false;
+    void (async () => {
+      if (!n.enabled) {
+        await syncNativeSchedules([]);
+        return;
+      }
+      const perm = await refreshNotificationPermission();
+      if (cancelled || perm !== "granted") return;
+
+      const items: NativeScheduleItem[] = [];
+      const [hhRaw, mmRaw] = n.dailyReminderTime.split(":").map(Number);
+      const hh = Number.isFinite(hhRaw) ? hhRaw : 8;
+      const mm = Number.isFinite(mmRaw) ? mmRaw : 0;
+      const keyOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const atTime = (base: Date) => {
+        const d = new Date(base);
+        d.setHours(hh, mm, 0, 0);
+        return d;
+      };
+
+      // خلاصهٔ صبحگاهی: امروز با اعداد دقیق + ۶ روز آینده به‌صورت عمومی
+      const load = reviewLoad(state.reviews, state.tasks, todayKey(), state.activeSession?.taskId);
+      const todayTasks = state.tasks.filter((t) => t.date === todayKey() && t.status === "pending");
+      for (let i = 0; i < 7; i++) {
+        const day = new Date();
+        day.setHours(0, 0, 0, 0);
+        day.setDate(day.getDate() + i);
+        const at = atTime(day);
+        if (at.getTime() <= Date.now()) continue;
+        let body: string;
+        if (i === 0) {
+          const parts: string[] = [];
+          if (n.dailyPlan && todayTasks.length > 0) parts.push(`${todayTasks.length} مبحث برای امروز برنامه‌ریزی شده است.`);
+          if (n.reviewsToday && load.today > 0) parts.push(`${load.today} مرور برای امروز داری.`);
+          if (n.overdueReviews && load.overdue > 0) parts.push(`${load.overdue} مرور عقب‌افتاده داری.`);
+          if (parts.length === 0) continue;
+          body = parts.join(" ");
+        } else {
+          body = "امروز رو با یه قدم کوچیک شروع کن؛ برنامه و مرورها منتظرتن.";
+        }
+        items.push({ key: `digest-${keyOf(day)}`, title: "برنامه امروز 🗓️", body, at, tab: "home" });
+      }
+
+      // یادآور امتحان‌ها: روز قبل + روز امتحان/یک ساعت مانده
+      if (n.examReminder) {
+        for (const ex of state.exams) {
+          const d = diffDays(todayKey(), ex.date);
+          if (d < 0 || d > 30) continue;
+          const at = formatExamTime(ex.time);
+          const when = at ? ` ساعت ${at}` : "";
+          const examDay = new Date(`${ex.date}T00:00:00`);
+          if (d >= 1) {
+            const dayBefore = new Date(examDay);
+            dayBefore.setDate(dayBefore.getDate() - 1);
+            items.push({ key: `exam-tmr-${ex.id}-${ex.date}`, title: "فردا امتحان داری 📝", body: `«${ex.title}» فردا${when} برگزار می‌شود. آماده‌اش باش.`, at: atTime(dayBefore), tab: "exams" });
+          }
+          const oneHourBefore = at ? new Date(examStartMs(ex) - 60 * 60 * 1000) : null;
+          if (at && examTimer.oneHourAlert && oneHourBefore && oneHourBefore.getTime() > Date.now()) {
+            items.push({ key: `exam-1h-${ex.id}-${ex.date}`, title: "یک ساعت تا امتحان ⏳", body: `«${ex.title}» ساعت ${at} شروع می‌شود. نفس عمیق بکش و برو سر جلسه.`, at: oneHourBefore, tab: "exams" });
+          } else if (d === 0) {
+            items.push({ key: `exam-today-${ex.id}-${ex.date}`, title: "امروز امتحان داری 📝", body: `«${ex.title}» امروز${when} برگزار می‌شود. موفق باشی!`, at: atTime(examDay), tab: "exams" });
+          }
+        }
+      }
+
+      if (!cancelled) await syncNativeSchedules(items);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [n.enabled, n.dailyReminderTime, n.dailyPlan, n.reviewsToday, n.overdueReviews, n.examReminder, examTimer.oneHourAlert, state.tasks, state.reviews, state.exams, state.activeSession?.taskId]);
 }
 
 /**
@@ -471,6 +568,7 @@ function Shell() {
     window.scrollTo({ top: 0 });
   }, []);
   useKeyboardShortcuts(go, useCallback(() => setShortcutsOpen((v) => !v), []));
+  useNativeNotificationSchedules(go);
 
   const navApi = useMemo(() => ({ ...nav, go }), [nav, go]);
 
@@ -572,10 +670,10 @@ function Shell() {
 
   return (
     <NavContext.Provider value={navApi}>
-      <div className="relative isolate min-h-dvh bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors" dir="rtl">
+      <div className="relative isolate min-h-dvh text-slate-800 dark:text-slate-100 transition-colors" dir="rtl">
         {state.settings.pageBackgrounds && <PageBackdrop tab={nav.tab} planSub={nav.planSub} animated={state.settings.animateBackgrounds !== false} season={season ? season.id : null} />}
         {/* Top bar */}
-        <header className="no-print sticky top-0 z-40 bg-slate-50/85 dark:bg-slate-900/85 backdrop-blur border-b border-slate-200/60 dark:border-slate-800">
+        <header className="no-print sticky top-0 z-40 pt-[env(safe-area-inset-top)] bg-slate-50/70 dark:bg-slate-950/60 backdrop-blur-xl saturate-150 border-b border-slate-200/50 dark:border-white/10 shadow-[0_12px_40px_-18px_rgba(2,6,23,0.5)]">
           <div className="max-w-xl lg:max-w-4xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
             {nav.tab === "settings" ? (
               <IconButton onClick={() => go("home")} title="بازگشت">
@@ -583,8 +681,8 @@ function Shell() {
               </IconButton>
             ) : (
               <div className="flex items-center gap-2 min-w-0">
-                <div className="w-8 h-8 shrink-0 rounded-xl bg-teal-600 text-white flex items-center justify-center font-black text-sm">م</div>
-                <span className="font-bold truncate text-slate-800 dark:text-slate-100">برنامه‌ریز مطالعه</span>
+                <div className="w-9 h-9 shrink-0 rounded-2xl bg-gradient-to-br from-teal-400 via-teal-600 to-violet-600 text-white flex items-center justify-center font-black text-base shadow-[0_10px_24px_-8px_var(--acc-500)] ring-1 ring-white/40 dark:ring-white/20">م</div>
+                <span className="font-extrabold truncate text-slate-800 dark:text-slate-50">برنامه‌ریز مطالعه</span>
               </div>
             )}
             <div className="flex items-center gap-1 shrink-0">
@@ -604,7 +702,7 @@ function Shell() {
 
         {/* بنر نسخه‌ی تازه — وقتی سرویس‌ورکر جدید در انتظار فعال‌سازی است */}
         {updateReady && (
-          <div className="no-print sticky top-14 z-30 w-full bg-gradient-to-l from-violet-600 to-indigo-600 text-white text-sm shadow-md">
+          <div className="no-print sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 w-full bg-gradient-to-l from-violet-600 to-indigo-600 text-white text-sm shadow-md">
             <div className="max-w-xl mx-auto px-4 py-2 flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-medium">✨ نسخه‌ی جدید آماده است!</span>
               <button
@@ -630,7 +728,7 @@ function Shell() {
           <hr style={{ marginTop: 8, borderColor: "#cbd5e1" }} />
         </div>
 
-        <main className="max-w-xl lg:max-w-4xl mx-auto px-4 pt-4 pb-24">
+        <main key={nav.tab} className="animate-rise max-w-xl lg:max-w-4xl mx-auto px-4 pt-4 pb-36">
           {/* مرز خطا: کرشِ یک تب، بقیه‌ی اپ (ناوبری، بنر جلسه) را از کار نمی‌اندازد */}
           <ErrorBoundary key={nav.tab} tabName={tabName} onHome={() => go("home")} onBackup={emergencyBackup}>
             {nav.tab === "home" && <HomePage />}
@@ -648,15 +746,15 @@ function Shell() {
         </main>
 
         {/* Bottom navigation */}
-        <nav className="no-print fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-slate-800/95 backdrop-blur border-t border-slate-200/70 dark:border-slate-700/60 pb-[env(safe-area-inset-bottom)]">
-          <div className="max-w-xl mx-auto grid grid-cols-6 h-16">
+        <nav className="no-print fixed bottom-0 inset-x-0 z-40 px-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] pointer-events-none">
+          <div className="pointer-events-auto max-w-xl mx-auto grid grid-cols-6 h-16 rounded-[1.75rem] bg-white/80 dark:bg-slate-900/75 backdrop-blur-2xl saturate-150 border border-slate-200/70 dark:border-white/10 shadow-[0_20px_50px_-14px_rgba(2,6,23,0.5)] ring-1 ring-white/50 dark:ring-white/5">
             {TABS.map((t) => {
               const active = nav.tab === t.id;
               const Icon = t.icon;
                   const badge = t.id === "reviews" ? reviewsBadgeCount : 0;
               return (
                 <button key={t.id} type="button" onClick={() => go(t.id)} className={cn("relative flex flex-col items-center justify-center gap-0.5 text-[11px] transition-colors", active ? "text-teal-600 dark:text-teal-400" : "text-slate-400 dark:text-slate-500")}>
-                  <span className={cn("px-4 py-0.5 rounded-full transition-colors", active && "bg-teal-50 dark:bg-teal-900/40")}>
+                  <span className={cn("px-4 py-0.5 rounded-full transition-colors", active && "bg-gradient-to-l from-teal-500/15 to-violet-500/15 ring-1 ring-teal-500/30 dark:ring-teal-400/30")}>
                     <Icon />
                   </span>
                   <span className={cn(active && "font-bold")}>{t.label}</span>
@@ -778,7 +876,7 @@ const SessionBanner = memo(function SessionBanner({ session: a, topicName, pomod
   }, [a.running]);
   const ms = a.mode === "pomodoro" ? Math.max(0, phaseDurationMs(a, pomodoro) - phaseElapsedMs(a, now)) : totalStudyMs(a, now);
   return (
-    <button type="button" onClick={() => go("study")} className="no-print sticky top-14 z-30 w-full bg-teal-600 text-white text-sm">
+    <button type="button" onClick={() => go("study")} className="no-print sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 w-full bg-teal-600 text-white text-sm">
       <div className="max-w-xl mx-auto px-4 py-2 flex items-center justify-between">
         <span className="flex items-center gap-2">
           <span className={cn("w-2 h-2 rounded-full bg-white", a.running && "animate-pulse")} />

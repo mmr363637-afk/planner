@@ -27,6 +27,7 @@
 //     و با به‌روزرسانیِ محتوا پاک نمی‌شود. آمارِ درسنامه‌ها این کلیدها را نمی‌شمرند
 //     (`lessonOnlyProgress`).
 
+import { fetchWithOfflineCache } from "./offlineCache";
 import {
   LABS_CACHE_KEY,
   SKETCHES_CACHE_KEY,
@@ -260,7 +261,7 @@ async function loadHubManifest<T>(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 12_000);
   try {
-    const res = await fetch(url, { signal: controller.signal, cache: "no-cache" });
+    const res = await fetchWithOfflineCache(url, "network-first", controller.signal);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const manifest = normalize(await res.json());
     if (!manifest) throw new Error("مانیفست نامعتبر بود");

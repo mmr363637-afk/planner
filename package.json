@@ -1,7 +1,7 @@
 {
   "name": "study-planner",
   "private": true,
-  "version": "1.29.0",
+  "version": "1.30.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -28,6 +28,8 @@
   },
   "dependencies": {
     "@capacitor/core": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/status-bar": "^9.0.3",
     "@supabase/supabase-js": "^2.116.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "@tesseract.js-data/fas": "^1.0.0",
