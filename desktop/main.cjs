@@ -13,13 +13,21 @@ const { pathToFileURL } = require("url");
 const APP_DIR = path.join(__dirname, "app");
 const INDEX_FILE = path.join(APP_DIR, "index.html");
 
-protocol.registerSchemesAsPrivileged("app", {
-  standard: true,
-  secure: true,
-  supportFetchAPI: true,
-  stream: true,
-  corsEnabled: true,
-});
+// ⚠️ امضای درستِ API آرایه می‌گیرد: [{ scheme, privileges }]
+// شکلِ رشته‌ایِ قبلی در اجرای واقعی کرش می‌داد:
+// «Argument must be an array of custom schemes» (خطای گزارش‌شده در EXE نصب‌شده)
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "app",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      stream: true,
+      corsEnabled: true,
+    },
+  },
+]);
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -38,6 +46,11 @@ const MIME = {
   ".woff2": "font/woff2",
   ".gz": "application/gzip",
   ".wasm": "application/wasm",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
+  ".ogg": "audio/ogg",
   ".txt": "text/plain; charset=utf-8",
 };
 
