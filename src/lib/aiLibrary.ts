@@ -446,12 +446,51 @@ async function fetchLessonHtml(url: string, signal?: AbortSignal, timeoutMs = AI
   }
 }
 
+/**
+ * تکه‌های یک درسنامه — با همان کشِ حافظهٔ نشست.
+ * برای ابزارهای دیگر (کارت/آزمون/پادکست/پرسش از همین درسنامه) هم استفاده می‌شود تا
+ * یک صفحهٔ ۳۰۰ کیلوبایتی برای چهار ابزار چهار بار دانلود نشود.
+ */
+export async function getLessonChunks(lesson: LessonMeta, opts: LessonPageOptions = {}): Promise<LessonChunk[]> {
+  const url = libraryUrl(lesson.path);
+  const cached = chunkCache.get(url);
+  if (cached) return cached;
+  const html = opts.fetchHtml ? await opts.fetchHtml(url) : await fetchLessonHtml(url, opts.signal);
+  if (!html) return [];
+  const chunks = extractLessonChunks(html);
+  if (chunks.length > 0) cacheChunks(url, chunks);
+  return chunks;
+}
+
+/** تکه‌ها به یک متنِ خوانا برای پرامپت (با عنوانِ بخش‌ها و سقفِ حرف) */
+export function chunksToText(chunks: LessonChunk[], budget: number): string {
+  const parts: string[] = [];
+  let used = 0;
+  for (const chunk of chunks) {
+    const block = `${chunk.heading ? `## ${chunk.heading}\n` : ""}${chunk.text}`;
+    if (used + block.length > budget) {
+      const room = budget - used;
+      if (room > 300) parts.push(`${block.slice(0, room - 2).trim()} …`);
+      break;
+    }
+    parts.push(block);
+    used += block.length + 2;
+  }
+  return parts.join("\n\n");
+}
+
 function cacheChunks(url: string, chunks: LessonChunk[]): void {
   if (chunkCache.size >= MEMORY_CACHE_LIMIT) {
     const oldest = chunkCache.keys().next().value;
     if (oldest) chunkCache.delete(oldest);
   }
   chunkCache.set(url, chunks);
+}
+
+/** گزینه‌های گرفتنِ یک صفحهٔ درسنامه (تست‌ها fetchHtml را جایگزین می‌کنند) */
+export interface LessonPageOptions {
+  signal?: AbortSignal;
+  fetchHtml?: (url: string) => Promise<string | null>;
 }
 
 export interface GatherOptions {
@@ -513,13 +552,7 @@ export async function gatherLibraryGrounding(question: string, opts: GatherOptio
     if (seen.has(url)) continue;
     seen.add(url);
 
-    let chunks = chunkCache.get(url);
-    if (!chunks) {
-      const html = opts.fetchHtml ? await opts.fetchHtml(url) : await fetchLessonHtml(url, opts.signal);
-      if (!html) continue;
-      chunks = extractLessonChunks(html);
-      if (chunks.length > 0) cacheChunks(url, chunks);
-    }
+    const chunks = await getLessonChunks(lesson, { signal: opts.signal, fetchHtml: opts.fetchHtml });
     if (chunks.length === 0) continue;
 
     const best = rankChunks(query, chunks, AI_LIBRARY_CHUNKS_PER_LESSON);

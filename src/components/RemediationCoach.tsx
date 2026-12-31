@@ -4,6 +4,7 @@ import { normalizeFaName } from "../lib/readiness";
 import { toFa } from "../lib/jalali";
 import { Button, Card, Modal } from "./ui";
 import { aiConfigured, aiTutorMistake } from "../lib/ai";
+import { gatherLibraryGrounding, type LibrarySource } from "../lib/aiLibrary";
 import { trackFeature } from "../lib/usage";
 import type { Mistake } from "../types";
 export default function RemediationCoach() {
@@ -18,15 +19,23 @@ export default function RemediationCoach() {
     [correct, setCorrect] = useState(0),
     [finished, setFinished] = useState(false);
   /** 🤖 توضیح هوشمندِ یک علت مشترک (اختیاری — فقط وقتی دستیار در تنظیمات وصل باشد) */
-  const [aiFor, setAiFor] = useState<{ cause: string; busy: boolean; text?: string; error?: string } | null>(null);
+  const [aiFor, setAiFor] = useState<{ cause: string; busy: boolean; text?: string; error?: string; sources?: LibrarySource[]; note?: string } | null>(null);
   const askAi = async (cause: string, items: Mistake[]) => {
     const rep = items[0];
     if (!rep) return;
     setAiFor({ cause, busy: true });
     try {
-      const text = await aiTutorMistake({ question: rep.question, answer: rep.answer, cause });
+      // 📚 اول در کتابخانهٔ درسنامه‌های مخزنِ DATA بگرد؛ سؤالِ همان اشتباه متنِ جست‌وجو است.
+      // اگر چیزی پیدا نشد، منتور مثل قبل (بدونِ منبع) جواب می‌دهد و همان جملهٔ صادقانه
+      // زیرِ پاسخ می‌آید — نه خطا.
+      const grounding = await gatherLibraryGrounding(rep.question);
+      const text = await aiTutorMistake(
+        { question: rep.question, answer: rep.answer, cause },
+        grounding.sources.length > 0 ? grounding : undefined,
+      );
       trackFeature("ai_tutor");
-      setAiFor({ cause, busy: false, text });
+      if (grounding.sources.length > 0) trackFeature("ai_library");
+      setAiFor({ cause, busy: false, text, sources: grounding.sources, note: grounding.note });
     } catch (e) {
       setAiFor({ cause, busy: false, error: e instanceof Error ? e.message : "خطای ناشناخته" });
     }
@@ -122,11 +131,31 @@ export default function RemediationCoach() {
       {aiFor && (
         <Modal open title={`🤖 منتور هوشمند: ${aiFor.cause}`} onClose={() => setAiFor(null)}>
           {aiFor.busy ? (
-            <p className="text-sm text-slate-500 py-6 text-center">دستیار در حال فکر کردن…</p>
+            <p className="text-sm text-slate-500 py-6 text-center">دستیار در حال جست‌وجو در کتابخانه و فکر کردن…</p>
           ) : aiFor.error ? (
             <p className="text-sm text-rose-500 leading-7 py-2">{aiFor.error}</p>
           ) : (
-            <p className="text-sm text-slate-700 dark:text-slate-200 leading-8 whitespace-pre-wrap py-1">{aiFor.text}</p>
+            <div className="space-y-2">
+              <p className="text-sm text-slate-700 dark:text-slate-200 leading-8 whitespace-pre-wrap py-1">{aiFor.text}</p>
+              {aiFor.sources && aiFor.sources.length > 0 ? (
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-2.5" aria-label="منابع کتابخانه">
+                  <div className="text-[10px] font-bold text-violet-600 dark:text-violet-300 mb-1">📚 از کتابخانهٔ درسنامه‌ها (ریپوی DATA)</div>
+                  <ul className="space-y-1">
+                    {aiFor.sources.map((source) => (
+                      <li key={`${source.index}-${source.id}`} className="text-[11px] leading-5">
+                        <span className="text-slate-400">[منبع {toFa(source.index)}]</span>{" "}
+                        <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-violet-700 dark:text-violet-300 underline break-words">
+                          {source.title}
+                        </a>
+                        <span className="text-slate-500 dark:text-slate-400"> — {source.subject}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : aiFor.note ? (
+                <p className="text-[10px] leading-5 text-slate-500">📚 {aiFor.note}</p>
+              ) : null}
+            </div>
           )}
           <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">
             توضیحِ مدل زبانی است، نه واقعیتِ مرجع — همیشه با منبع درسیت چک کن. متن فقط به سرویسِ وصل‌شده در تنظیمات رفت.

@@ -287,6 +287,17 @@ describe("📖 دادهٔ کاربر: زمانِ واقعیِ مطالعه، ج�
     expect(progress()!.visits).toBe(1);
   });
 
+  it("درسنامه‌خوان دکمهٔ «🧰 ابزارها» را دارد و ابزارها فقط با زدنِ آن باز می‌شوند", async () => {
+    vi.stubGlobal("fetch", onlineFetch());
+    await openLibrary();
+    const reader = await openReader(CARDIO);
+    const tools = within(reader).getByRole("button", { name: /ابزارها/ });
+    // هنوز هیچ صفحهٔ درسنامه‌ای برای ساختِ کارت/آزمون گرفته نشده — فقط فهرست
+    expect(screen.queryByText(/ابزارهای درسنامه: /)).toBeNull();
+    fireEvent.click(tools);
+    expect(await screen.findByText(new RegExp(`ابزارهای درسنامه: ${CARDIO}`), undefined, { timeout: 5000 })).toBeTruthy();
+  });
+
   it("زمانِ مطالعهٔ کاربر در ردیفِ درسنامه، جدا از مدت‌زمانِ محتوا نشان داده می‌شود", async () => {
     seedState({ lessonProgress: { [CARDIO_ID]: { seconds: 1500, visits: 2, lastAt: Date.now(), done: false } } });
     vi.stubGlobal("fetch", onlineFetch());

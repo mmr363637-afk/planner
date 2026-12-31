@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { useStore } from "../store";
 import { LoginLockModal, useLoginBlocked } from "./LoginGate";
 import { Button, Card, Chip, EmptyState, Modal, ProgressBar, SectionTitle, inputClass } from "./ui";
@@ -34,6 +34,10 @@ import { pendingTopicIdsOf, resolveTopicForTrack } from "../lib/lessonTopic";
 import { toFa } from "../lib/jalali";
 import { cn } from "../utils/cn";
 import type { LessonMeta, LibrarySubjectMeta } from "../types";
+
+// 🧰 ابزارهای درسنامه (کارت/آزمون/پادکست/بپرس) فقط هنگامِ نیاز لود می‌شوند تا
+// باز شدنِ کتابخانه سبک بماند.
+const LessonAiTools = lazy(() => import("./LessonAiTools"));
 
 /**
  * 📖 کتابخانهٔ درسنامه — نمایِ اپ از مخزنِ محتوای HTML.
@@ -95,6 +99,7 @@ function LessonReader({ lesson, subject, appKeys, onClose }: LessonReaderProps) 
   const url = lessonUrl(lesson);
   const [iframeFailed, setIframeFailed] = useState(false);
   const [framed, setFramed] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const lessonId = lesson.id;
 
   /**
@@ -194,6 +199,14 @@ function LessonReader({ lesson, subject, appKeys, onClose }: LessonReaderProps) 
           </div>
           <Button size="sm" variant={paused ? "primary" : "secondary"} onClick={() => setPaused((p) => !p)}>
             {paused ? "▶ ادامهٔ شمارش" : "⏸ توقف"}
+          </Button>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => setAiOpen(true)}
+            title="کارت، آزمون، پادکست و پرسش از همین درسنامه"
+          >
+            🧰 ابزارها
           </Button>
           <a href={url} target="_blank" rel="noopener noreferrer" className="shrink-0">
             <Button size="sm" variant="outline" title="بازکردنِ همان فایل در تبِ جداگانه">
@@ -328,6 +341,17 @@ function LessonReader({ lesson, subject, appKeys, onClose }: LessonReaderProps) 
       <div className="shrink-0 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 px-2 py-1.5">
         <LessonTopicLink trackId={lessonId} title={lesson.title} appSubjectKeys={appKeys} compact dense />
       </div>
+      {aiOpen && (
+        <Suspense fallback={<div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 p-4"><div className="animate-pulse h-24 w-full max-w-md rounded-2xl bg-white/80 dark:bg-slate-800/80" /></div>}>
+          <LessonAiTools
+            lesson={lesson}
+            topicId={topic?.id ?? null}
+            topicName={topic?.name ?? null}
+            subjectName={subject?.name ?? null}
+            onClose={() => setAiOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
