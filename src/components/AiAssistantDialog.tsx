@@ -3,6 +3,7 @@ import { aiConfigured, subscribeAiConfig } from "../lib/ai";
 import { summarizeLesson } from "../lib/aiLessonTools";
 import { titleSearch } from "../lib/contentSearch";
 import { lessonUrl, loadLibraryManifest } from "../lib/lessonLibrary";
+import { chatPersistenceEnabled, clearStoredChats, loadChats, saveChats, setChatPersistenceEnabled } from "../lib/chatStore";
 import { gatherLibraryGrounding, libraryGroundingEnabled, setLibraryGroundingEnabled, type LibraryGrounding, type LibrarySource } from "../lib/aiLibrary";
 import { aiAssistantReply, assistantSection, ASSISTANT_HISTORY_LIMIT, ASSISTANT_QUESTION_LIMIT, ASSISTANT_SECTIONS, buildAssistantContext, type AssistantMessage, type AssistantSection } from "../lib/studyAssistant";
 import { toFa } from "../lib/jalali";
@@ -25,8 +26,11 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
   const section = assistantSection(nav);
   const info = ASSISTANT_SECTIONS[section];
   const [connected, setConnected] = useState(aiConfigured);
-  // Deliberately not in AppState/localStorage: conversations never enter backups or sync.
-  const [conversations, setConversations] = useState<Partial<Record<AssistantSection, UiMessage[]>>>({});
+  // 💾 گفت‌وگوها در حافظهٔ همین دستگاه ذخیره می‌شوند (کلیدِ جدا از AppState، پس در
+  // بکاپ/سینکِ داده‌های درسی نمی‌روند). با سوییچِ «ذخیرهٔ گفت‌وگو» خاموش می‌شود و
+  // خاموش‌کردن، هر چه ذخیره شده را پاک می‌کند.
+  const [conversations, setConversations] = useState<Partial<Record<AssistantSection, UiMessage[]>>>(() => loadChats() as Partial<Record<AssistantSection, UiMessage[]>>);
+  const [keepChats, setKeepChats] = useState(chatPersistenceEnabled);
   const [question, setQuestion] = useState("");
   const [includeContext, setIncludeContext] = useState(false);
   // 📚 پیش‌فرض روشن است: پرسش اول در کتابخانهٔ درسنامه‌های مخزنِ DATA می‌گردد.
@@ -79,6 +83,12 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
   };
   const busy = pending !== null;
   const context = useMemo(() => open && includeContext ? buildAssistantContext(state, section) : undefined, [state, section, open, includeContext]);
+
+  // هر تغییری در گفت‌وگو ⇒ نوشتن روی دستگاه (با سقف‌های chatStore)
+  useEffect(() => {
+    if (!keepChats) return;
+    saveChats(conversations as Record<string, { role: "user" | "assistant"; content: string; sources?: LibrarySource[] }[]>);
+  }, [conversations, keepChats]);
 
   const cancel = useCallback(() => {
     request.current?.abort();
@@ -330,6 +340,27 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
                     <pre aria-label="خلاصهٔ ارسالی" dir="ltr" className="mt-2 max-h-40 overflow-auto rounded-lg bg-slate-50 dark:bg-slate-900 p-2 text-[10px] leading-5 whitespace-pre-wrap break-words text-slate-600 dark:text-slate-300">{JSON.stringify(context, null, 2)}</pre>
                   </details>
                 )}
+                <label className="flex items-start gap-2 cursor-pointer text-xs leading-6 text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={keepChats}
+                    onChange={(event) => {
+                      const on = event.target.checked;
+                      setKeepChats(on);
+                      setChatPersistenceEnabled(on);
+                      if (!on) setConversations({});
+                    }}
+                    className="mt-1.5 accent-violet-600"
+                  />
+                  <span>
+                    💾 ذخیرهٔ گفت‌وگو روی همین دستگاه
+                    <span className="block text-[10px] text-slate-500">
+                      {keepChats
+                        ? "حداکثر ۴۰ پیام در هر بخش نگه داشته می‌شود؛ در بکاپ/سینکِ ابری نمی‌رود. برای پاک‌کردن، تیک را بردار."
+                        : "خاموش است: با بستنِ اپ، گفت‌وگو از بین می‌رود."}
+                    </span>
+                  </span>
+                </label>
                 <p className="text-[10px] leading-5 text-slate-500">
                   پیام و حداکثر {toFa(ASSISTANT_HISTORY_LIMIT / 2)} رفت‌وبرگشت آخرِ همین بخش به سرویس وصل‌شده می‌رود.
                   ارسال خلاصه پیش‌فرض خاموش است؛ فایل‌ها، یادداشت‌ها و اطلاعات حساب خودکار ارسال نمی‌شوند.
@@ -337,7 +368,7 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button type="submit" disabled={busy || !question.trim()} className="bg-violet-600 hover:bg-violet-700 shadow-violet-600/20">{busy ? "در حال ارسال…" : "ارسال به دستیار"}</Button>
-                {busy ? <Button variant="outline" onClick={cancel}>لغو درخواست</Button> : messages.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setConversations((previous) => ({ ...previous, [section]: [] })); setError(null); }}>پاک‌کردن گفت‌وگو</Button>}
+                {busy ? <Button variant="outline" onClick={cancel}>لغو درخواست</Button> : messages.length > 0 && <Button variant="ghost" size="sm" onClick={() => { setConversations((previous) => ({ ...previous, [section]: [] })); setError(null); clearStoredChats(); }}>پاک‌کردن گفت‌وگو</Button>}
               </div>
               <p className="text-[10px] text-slate-400">Enter برای ارسال · Shift+Enter برای خط جدید</p>
             </form>

@@ -173,6 +173,24 @@ describe("🧰 ابزارهای درسنامه", () => {
     expect(savedMistakes()[0]).toMatchObject({ answer: "سنکوپ، آنژین، دیسپنه", topicId: "t1" });
   });
 
+  it("🃏 از سؤال‌های غلطِ آزمون کارت ساخته می‌شود (نه از درست‌ها)", async () => {
+    seed(true);
+    vi.stubGlobal("fetch", routedFetch());
+    renderTools();
+    fireEvent.click(await screen.findByText("📝 آزمون"));
+    fireEvent.click(screen.getByText("📝 ساختِ آزمون از این درسنامه"));
+    await screen.findByText("تریاد کلاسیک تنگی آئورت کدام است؟");
+    fireEvent.click(screen.getByText("تب و سرفه"));
+    fireEvent.click(screen.getByText("سؤالِ بعدی"));
+    fireEvent.click(screen.getByText("جایگزینی دریچه"));
+    fireEvent.click(screen.getByText("پایانِ آزمون"));
+    fireEvent.click(await screen.findByText("🃏 کارت از سؤال‌های غلط"));
+    await waitFor(() => expect(savedCards()).toHaveLength(1));
+    expect(savedCards()[0].front).toBe("تریاد کلاسیک تنگی آئورت کدام است؟");
+    expect(savedCards()[0].back).toContain("سنکوپ، آنژین، دیسپنه");
+    expect(savedCards()[0].topicId).toBe("t1");
+  });
+
   it("🎧 پادکست: متنِ گفتاری می‌آید و با متن‌خوان قابلِ پخش است", async () => {
     seed(true);
     vi.stubGlobal("fetch", routedFetch());

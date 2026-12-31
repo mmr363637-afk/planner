@@ -201,6 +201,20 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
       trackFeature("ai_report");
     });
 
+  /** 🃏 از هر سؤالِ غلط یک کارت می‌سازیم (جلو: صورتِ سؤال، پشت: پاسخ + توضیح) */
+  const cardsFromWrong = () => {
+    if (wrongPicks.length === 0) return;
+    for (const question of wrongPicks) {
+      addFlashcard({
+        front: question.question,
+        back: `${question.options[question.answerIndex]}${question.explanation ? ` — ${question.explanation}` : ""}`,
+        topicId: topicId ?? undefined,
+      });
+    }
+    trackFeature("ai_card");
+    toast(`${toFa(wrongPicks.length)} کارت از سؤال‌های غلط ساخته شد`, "🃏");
+  };
+
   /** 📝 خلاصه مستقیم در یادداشتِ مبحث می‌نشیند (همان یادداشتی که در «دروس من» می‌بینی) */
   const saveSummaryToNote = () => {
     if (!summary || !topicId) return;
@@ -414,7 +428,10 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {wrongPicks.length > 0 && (
-                      <Button size="sm" onClick={saveWrongToMistakes}>📥 ثبتِ {toFa(wrongPicks.length)} سؤالِ غلط در دفتر اشتباهات</Button>
+                      <>
+                        <Button size="sm" onClick={saveWrongToMistakes}>📥 ثبتِ {toFa(wrongPicks.length)} سؤالِ غلط در دفتر اشتباهات</Button>
+                        <Button size="sm" variant="secondary" onClick={cardsFromWrong}>🃏 کارت از سؤال‌های غلط</Button>
+                      </>
                     )}
                     <Button size="sm" variant="outline" onClick={generateQuiz} disabled={busy}>آزمونِ تازه</Button>
                     <a href={url} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="ghost">↗ خودِ درسنامه</Button></a>

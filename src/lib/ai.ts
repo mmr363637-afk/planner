@@ -94,7 +94,13 @@ async function chat(cfg: AiConfig, messages: AiChatMessage[], timeoutMs = 45_000
       method: "POST",
       signal: ctl.signal,
       headers,
-      body: JSON.stringify({ model: cfg.model, messages, temperature: 0.4 }),
+      body: JSON.stringify({
+        model: cfg.model,
+        messages,
+        temperature: 0.4,
+        // اگر کاربر سقفی تعیین کرده باشد؛ وگرنه پیش‌فرضِ سرویس
+        ...(aiMaxTokens() !== null ? { max_tokens: aiMaxTokens() as number } : {}),
+      }),
     });
     if (!res.ok) {
       const body = await res.text().catch(() => "");
@@ -132,6 +138,38 @@ export async function requestAiChat(messages: AiChatMessage[], signal?: AbortSig
 // ---------- 🔁 زنجیرهٔ جانشین (اختیاری، پیش‌فرض خاموش) ----------
 
 const FALLBACK_KEY = "sp_ai_fallback";
+
+// ---------- 🧮 سقفِ طولِ پاسخ (اختیاری) ----------
+
+const MAX_TOKENS_KEY = "sp_ai_max_tokens";
+
+/**
+ * سقفِ توکنِ پاسخ — `null` یعنی «پیش‌فرضِ خودِ سرویس».
+ *
+ * چرا اختیاری است؟ چون درخواست‌های فعلی هیچ `max_tokens` نمی‌فرستادند و طولِ پاسخ
+ * را خودِ سرویس تعیین می‌کرد (معمولاً ۴k توکن خروجی در لایه‌های رایگان). با این
+ * تنظیم می‌شود پاسخ کوتاه‌تر (ارزان‌تر/سریع‌تر) یا عمداً بلندتر باشد.
+ */
+export function aiMaxTokens(): number | null {
+  try {
+    const raw = localStorage.getItem(MAX_TOKENS_KEY);
+    if (!raw) return null;
+    const value = Number(raw);
+    return Number.isFinite(value) && value >= 64 && value <= 8_192 ? Math.floor(value) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setAiMaxTokens(tokens: number | null): void {
+  try {
+    if (tokens && Number.isFinite(tokens)) localStorage.setItem(MAX_TOKENS_KEY, String(Math.floor(tokens)));
+    else localStorage.removeItem(MAX_TOKENS_KEY);
+    configChanged();
+  } catch {
+    /* ignore */
+  }
+}
 
 /**
  * اگر روشن باشد و سرویسِ انتخابی جواب ندهد (۴۲۹/شبکه/تایم‌اوت)، همان پیام به

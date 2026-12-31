@@ -5,7 +5,8 @@ import { toFa } from "../lib/jalali";
 import { cn } from "../utils/cn";
 import { getSupabaseConfig } from "../lib/supabaseSync";
 import { pushSupport, subscribePush, unsubscribePush } from "../lib/webpush";
-import { AI_CARD_COUNT_MAX, AI_CARD_COUNT_MIN, aiFallbackEnabled, clearAiConfig, loadAiConfig, normalizeCardCount, parseCardCountInput, saveAiConfig, setAiFallbackEnabled, testAiConnection, type AiConfig } from "../lib/ai";
+import { AI_CARD_COUNT_MAX, AI_CARD_COUNT_MIN, aiFallbackEnabled, aiMaxTokens, clearAiConfig, loadAiConfig, normalizeCardCount, parseCardCountInput, saveAiConfig, setAiFallbackEnabled, setAiMaxTokens, testAiConnection, type AiConfig } from "../lib/ai";
+import { chatStats, clearStoredChats, exportChatsJson } from "../lib/chatStore";
 import { AI_PROVIDER_PRESETS, isKeylessBaseUrl } from "../lib/aiProviders";
 import ProviderHealthCard from "./ProviderHealthCard";
 import { libraryGroundingEnabled, setLibraryGroundingEnabled } from "../lib/aiLibrary";
@@ -147,6 +148,8 @@ export function AiAssistantCard() {
   // 📚 منبعِ دانش (ریپوی DATA): سوئیچِ بازیابی + تستِ دسترسیِ همان مخزن
   const [libraryOn, setLibraryOn] = useState(libraryGroundingEnabled);
   const [fallbackOn, setFallbackOn] = useState(aiFallbackEnabled);
+  const [maxTokens, setMaxTokensState] = useState<number | null>(aiMaxTokens);
+  const [chats, setChats] = useState(chatStats);
   const [libraryProbe, setLibraryProbe] = useState<{ ok: boolean; msg: string } | null>(null);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const testLibrary = async () => {
@@ -289,6 +292,44 @@ export function AiAssistantCard() {
             </span>
           </label>
         </div>
+        {/* 💾 گفت‌وگوهای ذخیره‌شده روی همین دستگاه (خروجی/پاک‌کردن) */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">💾 گفت‌وگوهای ذخیره‌شده</span>
+            <span className="text-[10px] text-slate-500 dark:text-slate-400">
+              {chats.messages > 0 ? `${toFa(chats.messages)} پیام در ${toFa(chats.sections)} بخش` : "خالی"}
+            </span>
+          </div>
+          <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">
+            فقط روی همین دستگاه می‌مانند (در بکاپ/سینکِ ابری نمی‌روند). حداکثر ۴۰ پیام در هر بخش نگه داشته می‌شود.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={chats.messages === 0}
+              onClick={() => {
+                const blob = new Blob([exportChatsJson()], { type: "application/json;charset=utf-8" });
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement("a");
+                link.href = url;
+                link.download = "planner-chats.json";
+                link.click();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+              }}
+            >
+              📤 خروجیِ گفت‌وگوها
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={chats.messages === 0}
+              onClick={() => { clearStoredChats(); setChats(chatStats()); }}
+            >
+              🗑 پاک‌کردنِ همه
+            </Button>
+          </div>
+        </div>
         {/* 🧪 سنجشِ سرویس‌ها: کدام قالبِ بدونِ کلید همین حالا جواب می‌دهد؟ */}
         <ProviderHealthCard
           onPick={(preset) => {
@@ -302,6 +343,26 @@ export function AiAssistantCard() {
         <input className={cn(inputClass, "text-xs")} dir="ltr" placeholder="baseUrl — مثلاً https://openrouter.ai/api/v1" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
         <input className={cn(inputClass, "text-xs")} dir="ltr" type="password" placeholder={keyless ? "API Key — لازم نیست (قالبِ بدونِ کلید)" : "API Key (فقط روی این دستگاه ذخیره می‌شود)"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
         <input className={cn(inputClass, "text-xs")} dir="ltr" placeholder="model — مثلاً openai/gpt-4o-mini" value={model} onChange={(e) => setModel(e.target.value)} />
+        {/* 🧮 سقفِ طولِ پاسخ — خالی یعنی پیش‌فرضِ سرویس */}
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor="ai-max-tokens" className="text-[11px] text-slate-500 dark:text-slate-400">🧮 سقفِ طولِ پاسخ</label>
+          <select
+            id="ai-max-tokens"
+            className={cn(inputClass, "text-xs w-40")}
+            value={maxTokens === null ? "default" : String(maxTokens)}
+            onChange={(event) => {
+              const value = event.target.value === "default" ? null : Number(event.target.value);
+              setMaxTokensState(value);
+              setAiMaxTokens(value);
+            }}
+          >
+            <option value="default">پیش‌فرضِ سرویس</option>
+            <option value="256">۲۵۶ توکن (خیلی کوتاه)</option>
+            <option value="512">۵۱۲ توکن (کوتاه)</option>
+            <option value="1024">۱۰۲۴ توکن (معمولی)</option>
+            <option value="2048">۲۰۴۸ توکن (مفصل)</option>
+          </select>
+        </div>
         {/* 🃏 تعداد کارت را خودت دستی وارد کن (۱ تا ۶۰) — نه سه گزینهٔ از پیش تعیین‌شده */}
         <div className="flex items-center justify-between gap-2 pt-1">
           <label htmlFor="ai-card-count" className="text-[11px] text-slate-500 dark:text-slate-400">🃏 تعداد کارتِ ساخت هوشمند</label>

@@ -9,6 +9,8 @@ import {
   requestAiChat,
   saveAiConfig,
   setAiFallbackEnabled,
+  aiMaxTokens,
+  setAiMaxTokens,
   AI_CARD_COUNT_DEFAULT,
   AI_CARD_COUNT_MAX,
   AI_CARD_COUNT_MIN,
@@ -233,8 +235,10 @@ describe("🔁 جانشینِ خودکارِ سرویس‌ها", () => {
     saveAiConfig({ baseUrl: "https://text.pollinations.ai/openai", apiKey: "", model: "openai-fast" });
     setAiFallbackEnabled(true);
     const calls: string[] = [];
-    const fetchMock = vi.fn((url: string) => {
+    const inits: (RequestInit | undefined)[] = [];
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
       calls.push(String(url));
+      inits.push(init);
       if (String(url).includes("pollinations")) return Promise.resolve(new Response("busy", { status: 429 }));
       return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: "از سرویسِ دوم" } }] }), { status: 200 }));
     });
@@ -243,8 +247,7 @@ describe("🔁 جانشینِ خودکارِ سرویس‌ها", () => {
     expect(calls.length).toBeGreaterThan(1);
     expect(calls[1]).not.toContain("pollinations");
     // کلیدِ ناشناسِ درگاه (مثلاً AI Horde) همراهِ درخواست می‌رود
-    const secondInit = fetchMock.mock.calls[1][1] as RequestInit;
-    expect(secondInit.headers).toBeTruthy();
+    expect(inits[1]?.headers).toBeTruthy();
     setAiFallbackEnabled(false);
     clearAiConfig();
   });
@@ -257,6 +260,38 @@ describe("🔁 جانشینِ خودکارِ سرویس‌ها", () => {
     await expect(requestAiChat([{ role: "user", content: "سلام" }])).rejects.toThrow(/کلید/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     setAiFallbackEnabled(false);
+    clearAiConfig();
+  });
+});
+
+// ===== 🧮 سقفِ طولِ پاسخ =====
+describe("🧮 سقفِ طولِ پاسخ (اختیاری)", () => {
+  it("پیش‌فرض هیچ max_tokens نمی‌فرستد و با تعیینِ سقف در بدنهٔ درخواست می‌آید", async () => {
+    saveAiConfig({ baseUrl: "https://ai.example/v1", apiKey: "k", model: "m" });
+    setAiFallbackEnabled(false);
+    const bodies: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+        return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: "باشه" } }] }), { status: 200 }));
+      }),
+    );
+
+    setAiMaxTokens(null);
+    expect(aiMaxTokens()).toBeNull();
+    await requestAiChat([{ role: "user", content: "سلام" }]);
+    expect(bodies[0]).not.toHaveProperty("max_tokens");
+
+    setAiMaxTokens(512);
+    expect(aiMaxTokens()).toBe(512);
+    await requestAiChat([{ role: "user", content: "سلام" }]);
+    expect(bodies[1].max_tokens).toBe(512);
+
+    // مقدارِ بی‌معنی نادیده گرفته می‌شود
+    localStorage.setItem("sp_ai_max_tokens", "999999");
+    expect(aiMaxTokens()).toBeNull();
+    setAiMaxTokens(null);
     clearAiConfig();
   });
 });
