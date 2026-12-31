@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { aiConfigured, subscribeAiConfig } from "../lib/ai";
+import { gatherLibraryGrounding, libraryGroundingEnabled, setLibraryGroundingEnabled, type LibraryGrounding, type LibrarySource } from "../lib/aiLibrary";
 import { aiAssistantReply, assistantSection, ASSISTANT_HISTORY_LIMIT, ASSISTANT_QUESTION_LIMIT, ASSISTANT_SECTIONS, buildAssistantContext, type AssistantMessage, type AssistantSection } from "../lib/studyAssistant";
 import { toFa } from "../lib/jalali";
 import { trackFeature } from "../lib/usage";
@@ -8,7 +9,10 @@ import { useStore } from "../store";
 import { cn } from "../utils/cn";
 import { Button, Modal, inputClass } from "./ui";
 
-const EMPTY_MESSAGES: AssistantMessage[] = [];
+/** پیامِ گفت‌وگو + منابعِ کتابخانه‌ای که پاسخ بر پایهٔ آن‌ها ساخته شده */
+type UiMessage = AssistantMessage & { sources?: LibrarySource[] };
+
+const EMPTY_MESSAGES: UiMessage[] = [];
 const DISPLAY_HISTORY_LIMIT = 20;
 
 export default function AiAssistantDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -18,9 +22,13 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
   const info = ASSISTANT_SECTIONS[section];
   const [connected, setConnected] = useState(aiConfigured);
   // Deliberately not in AppState/localStorage: conversations never enter backups or sync.
-  const [conversations, setConversations] = useState<Partial<Record<AssistantSection, AssistantMessage[]>>>({});
+  const [conversations, setConversations] = useState<Partial<Record<AssistantSection, UiMessage[]>>>({});
   const [question, setQuestion] = useState("");
   const [includeContext, setIncludeContext] = useState(false);
+  // 📚 پیش‌فرض روشن است: پرسش اول در کتابخانهٔ درسنامه‌های مخزنِ DATA می‌گردد.
+  const [useLibrary, setUseLibrary] = useState(libraryGroundingEnabled);
+  const [stage, setStage] = useState<"search" | "answer" | null>(null);
+  const [libraryNote, setLibraryNote] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
@@ -36,6 +44,7 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
     request.current?.abort();
     request.current = null;
     setPending(null);
+    setStage(null);
   }, []);
   const close = () => { cancel(); onClose(); };
 
@@ -43,6 +52,7 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
     cancel();
     setIncludeContext(false);
     setError(null);
+    setLibraryNote(null);
   }, [open, section, cancel]);
   useEffect(() => { setQuestion(""); }, [section]);
   useEffect(() => subscribeAiConfig(() => {
@@ -51,6 +61,7 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
     setConversations({});
     setQuestion("");
     setError(null);
+    setLibraryNote(null);
     setIncludeContext(false);
   }), [cancel]);
   useEffect(() => () => { request.current?.abort(); request.current = null; }, []);
@@ -70,18 +81,37 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
     setError(null);
     const current = () => request.current === controller && scope.current.open && scope.current.section === section && aiConfigured();
     try {
-      const reply = await aiAssistantReply(section, text, context, messages, controller.signal);
+      let grounding: LibraryGrounding | null = null;
+      if (useLibrary) {
+        setStage("search");
+        grounding = await gatherLibraryGrounding(text, { signal: controller.signal });
+        if (!current()) return;
+        if (grounding.sources.length === 0) {
+          // کتابخانه چیزی نداشت — این خطا نیست؛ فقط صادقانه گفته می‌شود.
+          setLibraryNote(grounding.note || "در کتابخانهٔ درسنامه‌ها چیزی مرتبط با این سؤال پیدا نشد.");
+          grounding = null;
+        } else {
+          setLibraryNote(null);
+        }
+        setStage("answer");
+      }
+      const reply = await aiAssistantReply(section, text, context, messages, controller.signal, grounding ?? undefined);
       if (!current()) return;
       setConversations((previous) => ({
         ...previous,
-        [section]: [...(previous[section] ?? []), { role: "user" as const, content: text }, { role: "assistant" as const, content: reply }].slice(-DISPLAY_HISTORY_LIMIT),
+        [section]: [
+          ...(previous[section] ?? []),
+          { role: "user" as const, content: text },
+          { role: "assistant" as const, content: reply, ...(grounding ? { sources: grounding.sources } : {}) },
+        ].slice(-DISPLAY_HISTORY_LIMIT),
       }));
       setQuestion("");
       trackFeature("ai_assistant");
+      if (grounding) trackFeature("ai_library");
     } catch (e) {
       if (current() && !controller.signal.aborted) setError(e instanceof Error ? e.message : "ارتباط با دستیار ناموفق بود؛ دوباره تلاش کن.");
     } finally {
-      if (request.current === controller) { request.current = null; setPending(null); }
+      if (request.current === controller) { request.current = null; setPending(null); setStage(null); }
     }
   };
   const submit = (event: FormEvent) => { event.preventDefault(); void send(); };
@@ -128,18 +158,38 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
                   <div key={index} className={cn("rounded-xl px-3 py-2 text-sm leading-7 whitespace-pre-wrap break-words", message.role === "user" ? "bg-violet-50 dark:bg-violet-950/30 text-violet-900 dark:text-violet-200" : "bg-slate-50 dark:bg-slate-900/40 text-slate-700 dark:text-slate-200")}>
                     <div className="text-[10px] font-bold mb-1 opacity-60">{message.role === "user" ? "تو" : "دستیار"}</div>
                     {message.content}
+                    {message.sources && message.sources.length > 0 && (
+                      <div className="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700/60" aria-label="منابع کتابخانه">
+                        <div className="text-[10px] font-bold text-violet-600 dark:text-violet-300 mb-1">📚 از کتابخانهٔ درسنامه‌ها (ریپوی DATA)</div>
+                        <ul className="space-y-1">
+                          {message.sources.map((source) => (
+                            <li key={`${source.index}-${source.id}`} className="text-[11px] leading-5">
+                              <span className="text-slate-400">[منبع {toFa(source.index)}]</span>{" "}
+                              <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-violet-700 dark:text-violet-300 underline break-words">
+                                {source.title}
+                              </a>
+                              {source.subject && <span className="text-slate-500 dark:text-slate-400"> — {source.subject}</span>}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 ))}
                 {busy && (
                   <div className="rounded-xl bg-violet-50 dark:bg-violet-950/30 px-3 py-2">
                     <p className="text-sm leading-7 whitespace-pre-wrap break-words">{pending}</p>
-                    <p role="status" className="text-xs text-violet-600 dark:text-violet-300 mt-2 animate-pulse">دستیار در حال فکر کردن…</p>
+                    <p role="status" className="text-xs text-violet-600 dark:text-violet-300 mt-2 animate-pulse">
+                      {stage === "search" ? "در کتابخانهٔ درسنامه‌ها می‌گردم…" : "دستیار در حال فکر کردن…"}
+                    </p>
                   </div>
                 )}
               </div>
             )}
 
             {error && <p role="alert" className="text-xs leading-7 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 p-3">{error} سؤال حفظ شده؛ می‌توانی دوباره ارسال کنی.</p>}
+
+            {libraryNote && <p role="status" className="text-[11px] leading-6 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 p-2.5">📚 {libraryNote}</p>}
 
             <form onSubmit={submit} className="space-y-3">
               <label className="block">
@@ -159,6 +209,21 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
                 />
               </label>
               <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 space-y-2">
+                <label className="flex items-start gap-2 cursor-pointer text-xs leading-6 text-slate-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={useLibrary}
+                    disabled={busy}
+                    onChange={(event) => { setUseLibrary(event.target.checked); setLibraryGroundingEnabled(event.target.checked); }}
+                    className="mt-1.5 accent-violet-600"
+                  />
+                  <span>
+                    📚 اول در کتابخانهٔ درسنامه‌ها بگرد
+                    <span className="block text-[10px] text-slate-500">
+                      از ریپوی محتوای اپ (DATA) فقط درسنامهٔ مرتبط گرفته می‌شود؛ خودِ سؤال به مخزن فرستاده نمی‌شود و چیزی از محتوا در دستگاه ذخیره نمی‌ماند.
+                    </span>
+                  </span>
+                </label>
                 <label className="flex items-start gap-2 cursor-pointer text-xs leading-6 text-slate-600 dark:text-slate-300">
                   <input type="checkbox" checked={includeContext} disabled={busy} onChange={(event) => setIncludeContext(event.target.checked)} className="mt-1.5 accent-violet-600" />
                   <span>خلاصهٔ این بخش را هم بفرست<span className="block text-[10px] text-slate-500">{info.summaryLabel}؛ فقط همراهِ ارسال پیام.</span></span>
@@ -183,7 +248,7 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
           </>
         )}
         <p className="text-[10px] leading-6 text-slate-500">
-          پاسخ مدل ممکن است اشتباه باشد؛ با منبع درسیت بررسی کن. دستیار فقط پیشنهاد می‌دهد و چیزی را در برنامه تغییر نمی‌دهد.
+          پاسخ مدل ممکن است اشتباه باشد؛ با منبع درسیت بررسی کن. پاسخ‌های دارای «📚 منبع» از متنِ واقعیِ کتابخانهٔ درسنامه‌های مخزنِ DATA آمده‌اند و لینکِ همان درسنامه زیرِ پاسخ است. دستیار فقط پیشنهاد می‌دهد و چیزی را در برنامه تغییر نمی‌دهد.
           گفت‌وگوها فقط تا باز بودن همین اپ در حافظه می‌مانند؛ در بکاپ یا سینک ذخیره نمی‌شوند.
         </p>
       </div>

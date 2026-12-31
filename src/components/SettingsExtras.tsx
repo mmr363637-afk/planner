@@ -7,6 +7,8 @@ import { getSupabaseConfig } from "../lib/supabaseSync";
 import { pushSupport, subscribePush, unsubscribePush } from "../lib/webpush";
 import { AI_CARD_COUNT_MAX, AI_CARD_COUNT_MIN, clearAiConfig, loadAiConfig, normalizeCardCount, parseCardCountInput, saveAiConfig, testAiConnection, type AiConfig } from "../lib/ai";
 import { AI_PROVIDER_PRESETS, isKeylessBaseUrl } from "../lib/aiProviders";
+import { libraryGroundingEnabled, setLibraryGroundingEnabled } from "../lib/aiLibrary";
+import { getLibraryBase, loadLibraryManifest } from "../lib/lessonLibrary";
 import { resetUsage, usageReport } from "../lib/usage";
 import { openAiAssistant } from "./AiAssistant";
 
@@ -141,6 +143,21 @@ export function AiAssistantCard() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<{ ok: boolean; msg: string } | null>(null);
   const keyless = isKeylessBaseUrl(baseUrl);
+  // 📚 منبعِ دانش (ریپوی DATA): سوئیچِ بازیابی + تستِ دسترسیِ همان مخزن
+  const [libraryOn, setLibraryOn] = useState(libraryGroundingEnabled);
+  const [libraryProbe, setLibraryProbe] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [libraryBusy, setLibraryBusy] = useState(false);
+  const testLibrary = async () => {
+    setLibraryBusy(true);
+    setLibraryProbe(null);
+    const load = await loadLibraryManifest({ force: true });
+    setLibraryBusy(false);
+    if (load.manifest) {
+      setLibraryProbe({ ok: true, msg: `✅ مخزن در دسترس است — ${toFa(load.manifest.lessons.length)} درسنامه و ${toFa(load.manifest.subjects.length)} درس.` });
+    } else {
+      setLibraryProbe({ ok: false, msg: `مخزن در دسترس نبود (${load.error ?? "خطای شبکه"}). دستیار بدونِ منبعِ کتابخانه هم کار می‌کند.` });
+    }
+  };
 
   const commitCount = (raw: string) => {
     const n = parseCardCountInput(raw);
@@ -286,6 +303,42 @@ export function AiAssistantCard() {
             {result.msg}
           </div>
         )}
+        {/* 📚 اتصال به ریپوی داده: کتابخانهٔ درسنامه‌های مخزنِ DATA منبعِ دانشِ دستیار است */}
+        <div className="rounded-xl border border-violet-200/70 dark:border-violet-800/60 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">📚 منبعِ دانش: ریپوی محتوا (DATA)</span>
+            <span className={cn("text-[10px] px-2 py-0.5 rounded-full", libraryOn ? "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300" : "bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300")}>
+              {libraryOn ? "جست‌وجو روشن" : "جست‌وجو خاموش"}
+            </span>
+          </div>
+          <label className="flex items-start gap-2 cursor-pointer text-[11px] leading-6 text-slate-600 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={libraryOn}
+              onChange={(event) => { setLibraryOn(event.target.checked); setLibraryGroundingEnabled(event.target.checked); }}
+              className="mt-1.5 accent-violet-600"
+            />
+            <span>
+              📖 هنگام هر پرسش، اول در درسنامه‌های مخزن بگرد
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                پاسخ‌هایی که «📚 منبع» دارند از متنِ واقعیِ همان مخزن آمده‌اند و لینکِ درسنامه زیرِ پاسخ است.
+                خودِ سؤال به مخزن فرستاده نمی‌شود و HTML هیچ‌جا ذخیره نمی‌ماند؛ آفلاین فقط بدونِ منبع جواب می‌دهد.
+              </span>
+            </span>
+          </label>
+          <div className="text-[10px] text-slate-500 dark:text-slate-400 break-all" dir="ltr">{getLibraryBase()}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="outline" disabled={libraryBusy} onClick={() => void testLibrary()}>
+              {libraryBusy ? "در حال تست…" : "تست دسترسی به مخزن"}
+            </Button>
+            <span className="text-[10px] text-slate-400">آدرس را از «کتابخانهٔ درسنامه‌ها» عوض کن؛ هر دو یکی است.</span>
+          </div>
+          {libraryProbe && (
+            <div className={cn("text-[11px] leading-relaxed rounded-xl p-2.5", libraryProbe.ok ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300" : "bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-300")}>
+              {libraryProbe.msg}
+            </div>
+          )}
+        </div>
         <p className="text-[10px] text-slate-400 leading-relaxed">
           نکته‌ی فنی: سرویس باید CORS مرورگر را قبول کند (قالب‌های بدونِ کلید و OpenRouter/Groq/Gemini قبول دارند).
           در گفت‌وگوی سراسری، پیام و چند پیام قبلیِ همان بخش ارسال می‌شود؛ خلاصهٔ محدود فقط با انتخاب
