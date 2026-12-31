@@ -88,6 +88,14 @@ describe("💾 ذخیرهٔ گفت‌وگوهای دستیار", () => {
     expect(saved[0].content.length).toBeLessThan(20_000);
   });
 
+  it("خلاصهٔ ۸۰ خطی در ذخیره بریده نمی‌شود", () => {
+    const long = Array.from({ length: 80 }, (_, index) => `• خطِ ${index + 1}: ${"جزئیات ".repeat(4)}`).join("\n");
+    saveChats({ lessons: [{ role: "assistant", content: long }] });
+    const saved = loadChats().lessons[0].content;
+    expect(saved).toBe(long);
+    expect(saved.split("\n")).toHaveLength(80);
+  });
+
   it("خروجیِ JSON برای انتقال دستی، گفت‌وگوها را دارد و پاک‌کردن هم کار می‌کند", () => {
     saveChats({ stats: [msg("گزارشِ هفته")] });
     const exported = JSON.parse(exportChatsJson()) as { sections: Record<string, { content: string }[]> };

@@ -252,7 +252,7 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
                     ))}
                   </div>
                   <p className="text-[10px] leading-5 text-slate-500">
-                    متنِ همان درسنامه از مخزن گرفته و در حافظهٔ همین نشست خلاصه می‌شود؛ خروجی همیشه با «📚 منبع» به همان درسنامه لینک است.
+                    خلاصه ۴۰ تا ۸۰ خطی از متنِ همان درسنامه ساخته می‌شود و همیشه با «📚 منبع» به همان درسنامه لینک است.
                   </p>
                 </div>
               )}

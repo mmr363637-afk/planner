@@ -20,9 +20,12 @@ export const CHAT_PERSIST_KEY = "sp_ai_chat_persist";
 /** سقفِ پیام در هر بخش (کاربر/دستیار با هم) */
 export const CHAT_MAX_MESSAGES_PER_SECTION = 40;
 /** سقفِ کلِ حرف‌های ذخیره‌شده — نگهبانِ حجمِ localStorage */
-export const CHAT_MAX_TOTAL_CHARS = 40_000;
-/** سقفِ طولِ هر پیامِ ذخیره‌شده (پاسخ‌های بسیار بلند بریده می‌شوند) */
-export const CHAT_MAX_MESSAGE_CHARS = 6_000;
+export const CHAT_MAX_TOTAL_CHARS = 60_000;
+/**
+ * سقفِ طولِ هر پیامِ ذخیره‌شده. از ۶٬۰۰۰ به ۱۲٬۰۰۰ رفت چون خلاصهٔ درسنامه حالا
+ * ۴۰ تا ۸۰ خط است (حدود ۹–۱۰ هزار نویسه) و نباید در ذخیره بریده شود.
+ */
+export const CHAT_MAX_MESSAGE_CHARS = 12_000;
 const STORE_VERSION = 1;
 
 export interface StoredChatMessage {

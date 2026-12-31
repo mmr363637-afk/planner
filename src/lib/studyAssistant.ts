@@ -394,7 +394,7 @@ export function buildLibraryPromptBlock(grounding: AssistantLibraryGrounding): s
 
 export function buildAssistantPrompt(section: AssistantSection, question: string, context?: AssistantContext, history: AssistantMessage[] = [], grounding?: AssistantLibraryGrounding): AiChatMessage[] {
   const info = ASSISTANT_SECTIONS[section];
-  const recent = history.filter((message) => (message.role === "user" || message.role === "assistant") && typeof message.content === "string").slice(-ASSISTANT_HISTORY_LIMIT).map((message) => ({ role: message.role, content: message.content.slice(0, 6_000) }));
+  const recent = history.filter((message) => (message.role === "user" || message.role === "assistant") && typeof message.content === "string").slice(-ASSISTANT_HISTORY_LIMIT).map((message) => ({ role: message.role, content: message.content.slice(0, 12_000) }));
   return [
     {
       role: "system",

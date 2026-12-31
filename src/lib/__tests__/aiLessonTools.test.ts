@@ -15,7 +15,7 @@ import {
   scenarioQuizFromLesson,
 } from "../aiLessonTools";
 import { buildScenarioQuizPrompt, LESSON_SCENARIO_COUNT } from "../aiLessonTools";
-import { LESSON_SUMMARY_MAX_LINES, buildLessonSummaryPrompt, parseLessonSummary, summarizeLesson } from "../aiLessonTools";
+import { LESSON_SUMMARY_MAX_LINES, LESSON_SUMMARY_MIN_LINES, buildLessonSummaryPrompt, parseLessonSummary, summarizeLesson } from "../aiLessonTools";
 import type { LessonMeta } from "../../types";
 
 const LESSON: LessonMeta = {
@@ -154,7 +154,7 @@ describe("🧾 خلاصهٔ درسنامه", () => {
   it("پرامپت، ساختارِ امتحان‌محور و ممنوعیتِ ساختنِ نکتهٔ تازه را می‌آورد", () => {
     const system = buildLessonSummaryPrompt(LESSON, "متن")[0].content;
     expect(system).toContain("آستنوز آئورت");
-    expect(system).toContain("۸ تا ۱۲ خط");
+    expect(system).toContain("۴۰ تا ۸۰ خط");
     expect(system).toContain("فقط از همان متن");
     expect(system).toContain("ساختگی ممنوع");
   });
@@ -164,7 +164,20 @@ describe("🧾 خلاصهٔ درسنامه", () => {
     const summary = parseLessonSummary(raw);
     expect(summary.split("\n")).toEqual(["• تعریف: تنگی آئورت", "• درمان: TAVR", "خطِ خالی"]);
     expect(parseLessonSummary("• یک\n• دو\n• سه", 2)).toBe("• یک\n• دو");
-    expect(LESSON_SUMMARY_MAX_LINES).toBeGreaterThan(8);
+    expect(LESSON_SUMMARY_MAX_LINES).toBe(80);
+    expect(LESSON_SUMMARY_MIN_LINES).toBe(40);
+  });
+
+  it("خلاصهٔ بلند: ۶۰ خط سالم می‌ماند و بیشتر از ۸۰ خط بریده می‌شود", () => {
+    const sixty = Array.from({ length: 60 }, (_, index) => `• نکتهٔ ${index + 1}`).join("\n");
+    const kept = parseLessonSummary(sixty);
+    expect(kept.split("\n")).toHaveLength(60);
+    expect(kept.split("\n")[0]).toBe("• نکتهٔ 1");
+
+    const hundred = Array.from({ length: 100 }, (_, index) => `- نکتهٔ ${index + 1}`).join("\n");
+    const capped = parseLessonSummary(hundred);
+    expect(capped.split("\n")).toHaveLength(LESSON_SUMMARY_MAX_LINES);
+    expect(capped.split("\n").every((line) => line.startsWith("• "))).toBe(true);
   });
 
   it("خروجیِ خالی خطای روشن می‌دهد (خلاصهٔ ساختگی نمی‌سازیم)", () => {

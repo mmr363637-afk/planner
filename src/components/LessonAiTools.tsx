@@ -444,13 +444,20 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
           {tool === "summary" && (
             <div className="space-y-3">
               {!summary && (
-                <Button size="sm" disabled={busy} onClick={generateSummary}>
-                  🧾 خلاصهٔ امتحان‌محورِ این درسنامه
-                </Button>
+                <>
+                  <Button size="sm" disabled={busy} onClick={generateSummary}>
+                    🧾 خلاصهٔ امتحان‌محورِ این درسنامه
+                  </Button>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">۴۰ تا ۸۰ خط، به‌ترتیبِ سرفصل‌های همان متن (تعریف، علائم، تشخیص، درمان، نکتهٔ آزمونی).</p>
+                </>
               )}
               {summary && (
                 <>
-                  <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-[12px] leading-7 whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                  <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500 dark:text-slate-400">
+                    <span>🧾 خلاصهٔ بلند: ۴۰ تا ۸۰ خط، فقط از متنِ همین درسنامه</span>
+                    <span className="shrink-0">{toFa(summary.trim().split("\n").length)} خط</span>
+                  </div>
+                  <div className="max-h-96 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-[12px] leading-7 whitespace-pre-wrap text-slate-700 dark:text-slate-200">
                     {summary}
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -465,6 +472,7 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                   </div>
                   <p className="text-[10px] text-slate-500">
                     خلاصه فقط از متنِ همین درسنامه ساخته می‌شود و در یادداشتِ مبحث، همراهِ بکاپ/سینکِ خودت می‌ماند.
+                    {" "}اگر «🧮 سقفِ طولِ پاسخ» را در تنظیمات پایین گذاشته باشی، خلاصه کوتاه‌تر از ۴۰ خط می‌آید؛ سقف را روی ۱۰۲۴ یا ۲۰۴۸ بگذار.
                   </p>
                 </>
               )}

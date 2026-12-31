@@ -101,6 +101,34 @@ describe("🧾 خلاصهٔ درسنامه در ابزارهای درسنامه"
     expect(topicNote()).toContain("خلاصهٔ درسنامه (تنگی آئورت)");
   });
 
+  it("خلاصهٔ بلندِ ۶۰ خطی کامل می‌آید، شمارشِ خط را نشان می‌دهد و تمامش در یادداشت می‌نشیند", async () => {
+    seed();
+    const longSummary = Array.from({ length: 60 }, (_, index) => `• نکتهٔ ${index + 1}: جزئیاتِ همان متن`).join("\n");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith("manifest.json")) return Promise.resolve(new Response(JSON.stringify(MANIFEST), { status: 200 }));
+        if (url.endsWith(".html")) return Promise.resolve(new Response(LESSON_HTML, { status: 200 }));
+        return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: longSummary } }] }), { status: 200 }));
+      }),
+    );
+    render(
+      <ToastProvider>
+        <StoreProvider>
+          <LessonAiTools lesson={LESSON} topicId="t1" topicName="تنگی آئورت" initialTool="summary" onClose={() => {}} />
+        </StoreProvider>
+      </ToastProvider>,
+    );
+    fireEvent.click(await screen.findByText("🧾 خلاصهٔ امتحان‌محورِ این درسنامه"));
+    expect(await screen.findByText(/نکتهٔ 60/)).toBeTruthy();
+    expect(screen.getByText("۶۰ خط")).toBeTruthy();
+    fireEvent.click(screen.getByText(/افزودن به یادداشتِ/));
+    await waitFor(() => expect(topicNote()).toContain("نکتهٔ 60"));
+    // هیچ خطی جا نیفتاده
+    expect(topicNote().split("\n").filter((line) => line.includes("نکتهٔ")).length).toBe(60);
+  });
+
   it("بدونِ مبحث، دکمهٔ ذخیره نمایش داده نمی‌شود و فقط متن می‌مانَد", async () => {
     seed();
     vi.stubGlobal("fetch", routedFetch());
