@@ -102,6 +102,44 @@ export function titleSearch(manifest: LibraryManifest | null, query: string, lim
     }));
 }
 
+// ---------- 🗂 جست‌وجو در دادهٔ خودِ کاربر (کاملاً محلی) ----------
+
+export interface LocalItem {
+  kind: "card" | "note";
+  id: string;
+  /** متنِ اصلی (جلوی کارت یا نامِ یادداشت) */
+  title: string;
+  /** متنِ دوم (پشتِ کارت یا متنِ یادداشت) */
+  body: string;
+}
+
+export interface LocalHit extends LocalItem {
+  snippet: string;
+  score: number;
+}
+
+/**
+ * جست‌وجو در فلش‌کارت‌ها و یادداشت‌های خودِ کاربر — **بدونِ هیچ درخواستِ شبکه**.
+ * این لایه در همان پنجرهٔ جست‌وجوی سراسری نشان داده می‌شود تا «همه‌جا» یک‌جا
+ * گشته شود: کتابخانه + دادهٔ خودت.
+ */
+export function localSearch(query: string, items: LocalItem[], limit = 6): LocalHit[] {
+  const terms = queryTerms(query);
+  if (terms.length === 0) return [];
+  const hits: LocalHit[] = [];
+  for (const item of items) {
+    const haystack = fold(`${item.title} ${item.body}`);
+    let score = 0;
+    for (const term of terms) {
+      if (haystack.includes(term)) score += term.length >= 4 ? 2 : 1;
+    }
+    if (score === 0) continue;
+    const source = haystack.indexOf(terms[0]) >= 0 && fold(item.body).includes(terms[0]) ? item.body : item.title;
+    hits.push({ ...item, score, snippet: snippetAround(source || item.title, query) });
+  }
+  return hits.sort((a, b) => b.score - a.score).slice(0, limit);
+}
+
 export interface DeepSearchOptions {
   signal?: AbortSignal;
   lessonLimit?: number;

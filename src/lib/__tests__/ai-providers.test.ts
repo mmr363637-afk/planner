@@ -3,6 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
+  aiFallbackEnabled,
+  clearAiConfig,
+  fallbackPresets,
+  requestAiChat,
+  saveAiConfig,
+  setAiFallbackEnabled,
   AI_CARD_COUNT_DEFAULT,
   AI_CARD_COUNT_MAX,
   AI_CARD_COUNT_MIN,
@@ -191,5 +197,66 @@ describe("🧪 سنجشِ سلامتِ قالب‌های بدونِ کلید", (
     expect(aiProviderPreset("aihorde")?.keyless).toBe(true);
     // GitHub Models بازنشسته شده (۲۰۲۶-۰۷-۳۰) و نباید به‌عنوان قالب برگردد
     expect(AI_PROVIDER_PRESETS.some((p) => /github|models\.github/i.test(p.baseUrl))).toBe(false);
+  });
+});
+
+// ===== 🔁 زنجیرهٔ جانشین (پیش‌فرض خاموش) =====
+// درگاه‌های رایگان سهمیه‌شان پر می‌شود؛ با این گزینه همان پیام به قالبِ رایگانِ
+// بعدی می‌رود. عمداً خاموش است تا هیچ پیامی بی‌اجازه به سرویسِ دوم نرود.
+describe("🔁 جانشینِ خودکارِ سرویس‌ها", () => {
+  it("پیش‌فرض خاموش است و می‌توان روشن/خاموش کرد", () => {
+    localStorage.removeItem("sp_ai_fallback");
+    expect(aiFallbackEnabled()).toBe(false);
+    setAiFallbackEnabled(true);
+    expect(aiFallbackEnabled()).toBe(true);
+    setAiFallbackEnabled(false);
+    expect(aiFallbackEnabled()).toBe(false);
+  });
+
+  it("قالب‌های جانشین فقط «بدونِ کلید»اند و سرویسِ فعلی حذف می‌شود", () => {
+    const list = fallbackPresets("https://text.pollinations.ai/openai");
+    expect(list.length).toBeGreaterThanOrEqual(2);
+    expect(list.every((preset) => preset.keyless)).toBe(true);
+    expect(list.some((preset) => preset.baseUrl === "https://text.pollinations.ai/openai")).toBe(false);
+  });
+
+  it("اگر خاموش باشد، خطا همان‌جا برمی‌گردد و درخواستِ دومی زده نمی‌شود", async () => {
+    saveAiConfig({ baseUrl: "https://text.pollinations.ai/openai", apiKey: "", model: "openai-fast" });
+    setAiFallbackEnabled(false);
+    const fetchMock = vi.fn().mockResolvedValue(new Response("busy", { status: 429 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(requestAiChat([{ role: "user", content: "سلام" }])).rejects.toThrow(/سهمیه|۴۲۹/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("اگر روشن باشد و سرویسِ اول ۴۲۹ بدهد، همان پیام به قالبِ بدونِ کلیدِ بعدی می‌رود", async () => {
+    saveAiConfig({ baseUrl: "https://text.pollinations.ai/openai", apiKey: "", model: "openai-fast" });
+    setAiFallbackEnabled(true);
+    const calls: string[] = [];
+    const fetchMock = vi.fn((url: string) => {
+      calls.push(String(url));
+      if (String(url).includes("pollinations")) return Promise.resolve(new Response("busy", { status: 429 }));
+      return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: "از سرویسِ دوم" } }] }), { status: 200 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(requestAiChat([{ role: "user", content: "سلام" }])).resolves.toBe("از سرویسِ دوم");
+    expect(calls.length).toBeGreaterThan(1);
+    expect(calls[1]).not.toContain("pollinations");
+    // کلیدِ ناشناسِ درگاه (مثلاً AI Horde) همراهِ درخواست می‌رود
+    const secondInit = fetchMock.mock.calls[1][1] as RequestInit;
+    expect(secondInit.headers).toBeTruthy();
+    setAiFallbackEnabled(false);
+    clearAiConfig();
+  });
+
+  it("کلیدِ رد‌شده دلیلِ رفتن به سرویسِ دیگر نیست (خطای تنظیماتِ کاربر)", async () => {
+    saveAiConfig({ baseUrl: "https://api.groq.com/openai/v1", apiKey: "bad", model: "x" });
+    setAiFallbackEnabled(true);
+    const fetchMock = vi.fn().mockResolvedValue(new Response("unauthorized", { status: 401 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(requestAiChat([{ role: "user", content: "سلام" }])).rejects.toThrow(/کلید/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    setAiFallbackEnabled(false);
+    clearAiConfig();
   });
 });

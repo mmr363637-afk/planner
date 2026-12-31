@@ -4,6 +4,7 @@ import { clearLibraryGroundingCache } from "../aiLibrary";
 import {
   DEEP_SEARCH_LESSON_LIMIT,
   deepSearch,
+  localSearch,
   queryTerms,
   snippetAround,
   titleSearch,
@@ -94,6 +95,34 @@ describe("🔎 لایهٔ سریع: عنوان‌ها", () => {
     expect(hits[0].deep).toBe(false);
     expect(titleSearch(MANIFEST, "   ")).toEqual([]);
     expect(titleSearch(null, "تنگی")).toEqual([]);
+  });
+});
+
+describe("🗂 جست‌وجو در کارت‌ها و یادداشت‌های خودِ کاربر", () => {
+  const items = [
+    { kind: "card" as const, id: "c1", title: "تریاد تنگی آئورت؟", body: "سنکوپ، آنژین، دیسپنه" },
+    { kind: "card" as const, id: "c2", title: "درمان آمبولی ریه؟", body: "هپارین و آنتی‌کوآگولان" },
+    { kind: "note" as const, id: "n1", title: "مباحثِ عقب‌افتاده", body: "تنگی آئورت را باید دوباره بخوانم" },
+  ];
+
+  it("در متنِ کارت و یادداشت می‌گردد و بریده می‌دهد", () => {
+    expect(localSearch("آمبولی", items).map((hit) => hit.id)).toEqual(["c2"]);
+    const note = localSearch("تنگی آئورت", items);
+    expect(note.map((hit) => hit.id)).toContain("n1");
+    expect(note[0].snippet.length).toBeGreaterThan(0);
+  });
+
+  it("عبارتِ خالی یا بی‌ربط نتیجه‌ای ندارد و هیچ درخواستی نمی‌فرستد", () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    expect(localSearch("", items)).toEqual([]);
+    expect(localSearch("چیزی که نیست", items)).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("سقفِ نتیجه رعایت می‌شود", () => {
+    const many = Array.from({ length: 20 }, (_, index) => ({ kind: "card" as const, id: `x${index}`, title: `تنگی آئورت ${index}`, body: "شرح" }));
+    expect(localSearch("تنگی آئورت", many, 3)).toHaveLength(3);
   });
 });
 

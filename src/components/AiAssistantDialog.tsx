@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { aiConfigured, subscribeAiConfig } from "../lib/ai";
+import { summarizeLesson } from "../lib/aiLessonTools";
+import { titleSearch } from "../lib/contentSearch";
+import { lessonUrl, loadLibraryManifest } from "../lib/lessonLibrary";
 import { gatherLibraryGrounding, libraryGroundingEnabled, setLibraryGroundingEnabled, type LibraryGrounding, type LibrarySource } from "../lib/aiLibrary";
 import { aiAssistantReply, assistantSection, ASSISTANT_HISTORY_LIMIT, ASSISTANT_QUESTION_LIMIT, ASSISTANT_SECTIONS, buildAssistantContext, type AssistantMessage, type AssistantSection } from "../lib/studyAssistant";
 import { toFa } from "../lib/jalali";
@@ -8,6 +11,7 @@ import { useNav } from "../nav";
 import { useStore } from "../store";
 import { cn } from "../utils/cn";
 import { Button, Modal, inputClass } from "./ui";
+import type { LessonMeta, LibraryManifest } from "../types";
 
 /** پیامِ گفت‌وگو + منابعِ کتابخانه‌ای که پاسخ بر پایهٔ آن‌ها ساخته شده */
 type UiMessage = AssistantMessage & { sources?: LibrarySource[] };
@@ -31,12 +35,48 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
   const [libraryNote, setLibraryNote] = useState<string | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // 🧾 خلاصهٔ یک درسنامهٔ مشخص (کاربر اسمش را می‌گوید/انتخاب می‌کند)
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [summaryQuery, setSummaryQuery] = useState("");
+  const [manifest, setManifest] = useState<LibraryManifest | null>(null);
+  const [summaryBusy, setSummaryBusy] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const scope = useRef({ open, section });
   scope.current = { open, section };
   const questionRef = useRef<HTMLTextAreaElement>(null);
   const logRef = useRef<HTMLDivElement>(null);
   const messages = conversations[section] ?? EMPTY_MESSAGES;
+  const summaryHits = useMemo(() => (summaryQuery.trim() ? titleSearch(manifest, summaryQuery, 5) : []), [manifest, summaryQuery]);
+
+  /** 🧾 خلاصهٔ درسنامه‌ای که کاربر اسمش را گفت/انتخاب کرد، مستقیم در گفت‌وگو */
+  const runSummary = async (lesson: LessonMeta) => {
+    if (summaryBusy) return;
+    setSummaryBusy(lesson.id);
+    setError(null);
+    try {
+      const text = await summarizeLesson(lesson);
+      const subjectName = manifest?.subjects.find((item) => item.key === lesson.subject)?.name ?? lesson.subject;
+      setConversations((previous) => ({
+        ...previous,
+        [section]: [
+          ...(previous[section] ?? []),
+          { role: "user", content: `🧾 خلاصهٔ درسنامهٔ «${lesson.title}»` },
+          {
+            role: "assistant",
+            content: text,
+            sources: [{ index: 1, id: lesson.id, title: lesson.title, subject: subjectName, url: lessonUrl(lesson) }],
+          },
+        ],
+      }));
+      setSummaryOpen(false);
+      setSummaryQuery("");
+      trackFeature("ai_report");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "خلاصه‌سازی ناموفق بود.");
+    } finally {
+      setSummaryBusy(null);
+    }
+  };
   const busy = pending !== null;
   const context = useMemo(() => open && includeContext ? buildAssistantContext(state, section) : undefined, [state, section, open, includeContext]);
 
@@ -55,6 +95,15 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
     setLibraryNote(null);
   }, [open, section, cancel]);
   useEffect(() => { setQuestion(""); }, [section]);
+  // فهرستِ کتابخانه فقط وقتی پنجرهٔ خلاصه باز می‌شود گرفته می‌شود (و از کشِ ۶ساعته می‌آید)
+  useEffect(() => {
+    if (!open || !summaryOpen || manifest) return;
+    let cancelled = false;
+    loadLibraryManifest()
+      .then((value) => { if (!cancelled) setManifest(value.manifest); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [open, summaryOpen, manifest]);
   useEffect(() => subscribeAiConfig(() => {
     cancel();
     setConnected(aiConfigured());
@@ -150,6 +199,53 @@ export default function AiAssistantDialog({ open, onClose }: { open: boolean; on
                   ✨ {suggestion}
                 </button>
               ))}
+            </div>
+
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setSummaryOpen((value) => !value); setError(null); }}
+                  className="text-[11px] font-medium text-violet-700 dark:text-violet-300"
+                  aria-expanded={summaryOpen}
+                >
+                  🧾 خلاصهٔ یک درسنامهٔ مشخص
+                </button>
+                <span className="text-[10px] text-slate-400">{summaryOpen ? "ببند" : "اسمِ درسنامه را انتخاب کن"}</span>
+              </div>
+              {summaryOpen && (
+                <div className="space-y-2">
+                  <input
+                    className={cn(inputClass, "text-xs")}
+                    placeholder="🔍 نامِ درسنامه (مثلاً تنگی آئورت)…"
+                    aria-label="نامِ درسنامه برای خلاصه"
+                    value={summaryQuery}
+                    onChange={(event) => setSummaryQuery(event.target.value)}
+                  />
+                  {summaryQuery.trim() && summaryHits.length === 0 && (
+                    <p className="text-[10px] text-slate-500">
+                      {manifest ? "درسنامه‌ای با این نام پیدا نشد؛ عبارتِ کوتاه‌تری بنویس." : "فهرستِ کتابخانه در دسترس نیست (آفلاین؟)."}
+                    </p>
+                  )}
+                  <div className="flex flex-col gap-1">
+                    {summaryHits.map((hit) => (
+                      <button
+                        key={hit.lesson.id}
+                        type="button"
+                        disabled={summaryBusy !== null}
+                        onClick={() => void runSummary(hit.lesson)}
+                        className="text-right text-[11px] leading-6 rounded-lg px-2 py-1.5 border border-slate-200 dark:border-slate-700 hover:border-violet-300 hover:bg-violet-50 dark:hover:bg-violet-950/20 disabled:opacity-40"
+                      >
+                        {summaryBusy === hit.lesson.id ? "⏳ در حال خلاصه‌کردن…" : `📄 ${hit.lesson.title}`}
+                        <span className="block text-[10px] text-slate-400">{hit.section}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[10px] leading-5 text-slate-500">
+                    متنِ همان درسنامه از مخزن گرفته و در حافظهٔ همین نشست خلاصه می‌شود؛ خروجی همیشه با «📚 منبع» به همان درسنامه لینک است.
+                  </p>
+                </div>
+              )}
             </div>
 
             {(messages.length > 0 || busy) && (

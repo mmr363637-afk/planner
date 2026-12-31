@@ -8,8 +8,16 @@ import { createServer, type Server } from "node:http";
 import { afterAll, describe, expect, it } from "vitest";
 import { saveAiConfig } from "../lib/ai";
 import { clearLibraryGroundingCache, gatherLibraryGrounding } from "../lib/aiLibrary";
-import { askLesson, cardsFromLesson, lessonText, podcastFromLesson, quizFromLesson, scenarioQuizFromLesson } from "../lib/aiLessonTools";
-import { deepSearch, titleSearch } from "../lib/contentSearch";
+import {
+  askLesson,
+  cardsFromLesson,
+  lessonText,
+  podcastFromLesson,
+  quizFromLesson,
+  scenarioQuizFromLesson,
+  summarizeLesson,
+} from "../lib/aiLessonTools";
+import { deepSearch, localSearch, titleSearch } from "../lib/contentSearch";
 import { clearLibraryCache, loadLibraryManifest, setLibraryBase } from "../lib/lessonLibrary";
 import type { LessonMeta } from "../types";
 
@@ -103,6 +111,10 @@ function replyFor(prompt: string): string {
     aiLog.push({ kind: "quiz", promptChars: prompt.length });
     return JSON.stringify(QUIZ);
   }
+  if (prompt.includes("خلاصه‌نویسِ درسنامه")) {
+    aiLog.push({ kind: "summary", promptChars: prompt.length });
+    return "• تریاد: سنکوپ، آنژین، تنگی نفس\n• درمانِ تنگی شدیدِ علامت‌دار: جایگزینی دریچه (SAVR/TAVR)\n• دامِ آزمونی: TAVR برای بیمارِ پرخطر";
+  }
   if (prompt.includes("پادکست")) {
     aiLog.push({ kind: "podcast", promptChars: prompt.length });
     return "سلام. امروز دربارهٔ تنگی آئورت حرف می‌زنیم. تریاد: سنکوپ، آنژین، تنگی نفس. درمان: جایگزینی دریچه.";
@@ -170,11 +182,13 @@ describe("🚀 اجرای واقعیِ سرتاسری روی HTTPِ محلی", (
     const scenario = await scenarioQuizFromLesson(LESSON, 4);
     const cards = await cardsFromLesson(LESSON, 5);
     const podcast = await podcastFromLesson(LESSON);
+    const summary = await summarizeLesson(LESSON);
     const answer = await askLesson(LESSON, "درمان در بیمارِ پرخطر چیست؟", { lessonUrl: "http://x/cardio/as.html", subject: "قلب" });
 
     // ۵) جست‌وجوی سراسری (عنوان + متنِ واقعی)
     const titles = titleSearch(load.manifest, "تنگی آئورت");
     const deep = await deepSearch("TAVR", load.manifest?.lessons ?? [], { lessonLimit: 3 });
+    const local = localSearch("TAVR", [{ kind: "card", id: "c1", title: "درمانِ تنگی شدید؟", body: "SAVR یا TAVR" }]);
 
     // گزارشِ خوانا برای اجرای دستی
     console.log("\n========== 🚀 گزارشِ اجرای واقعی ==========");
@@ -182,7 +196,8 @@ describe("🚀 اجرای واقعیِ سرتاسری روی HTTPِ محلی", (
     console.log(`منابعِ RAG: ${grounding.sources.map((s) => s.title).join("، ")} | حجمِ زمینه: ${grounding.text.length} حرف`);
     console.log(`آزمون: ${quiz.length} سؤال | سناریو: ${scenario.length} سؤال | کارت: ${cards.length} | پادکست: ${podcast.length} حرف`);
     console.log(`پرسش: «${answer.reply}» ← منبع: ${answer.sources.map((s) => s.title).join("، ")}`);
-    console.log(`جست‌وجو: عنوان ${titles.length} نتیجه | متن ${deep.length} نتیجه (${deep.map((h) => h.section).join(" / ")})`);
+    console.log(`جست‌وجو: عنوان ${titles.length} نتیجه | متن ${deep.length} نتیجه (${deep.map((h) => h.section).join(" / ")}) | محلی ${local.length} نتیجه`);
+    console.log(`خلاصه (${summary.split("\n").length} خط): ${summary.split("\n")[0]}`);
     console.log(`درخواست‌های سرویس: ${aiLog.map((row) => `${row.kind}(${row.promptChars})`).join(", ")}`);
     console.log("==========================================\n");
 
@@ -193,8 +208,10 @@ describe("🚀 اجرای واقعیِ سرتاسری روی HTTPِ محلی", (
     expect(answer.reply).toContain("TAVR");
     expect(deep.length).toBeGreaterThan(0);
     expect(deep[0].snippet.length).toBeGreaterThan(0);
-    // هیچ درخواستی بی‌دلیل نبوده: ۵ فراخوانی برای ۵ ابزار
-    expect(aiLog.length).toBe(5);
+    expect(summary).toContain("• تریاد");
+    expect(local).toHaveLength(1);
+    // هیچ درخواستی بی‌دلیل نبوده: ۶ فراخوانی برای ۶ ابزار
+    expect(aiLog.length).toBe(6);
   }, 60_000);
 });
 

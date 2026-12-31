@@ -5,7 +5,7 @@ import { toFa } from "../lib/jalali";
 import { cn } from "../utils/cn";
 import { getSupabaseConfig } from "../lib/supabaseSync";
 import { pushSupport, subscribePush, unsubscribePush } from "../lib/webpush";
-import { AI_CARD_COUNT_MAX, AI_CARD_COUNT_MIN, clearAiConfig, loadAiConfig, normalizeCardCount, parseCardCountInput, saveAiConfig, testAiConnection, type AiConfig } from "../lib/ai";
+import { AI_CARD_COUNT_MAX, AI_CARD_COUNT_MIN, aiFallbackEnabled, clearAiConfig, loadAiConfig, normalizeCardCount, parseCardCountInput, saveAiConfig, setAiFallbackEnabled, testAiConnection, type AiConfig } from "../lib/ai";
 import { AI_PROVIDER_PRESETS, isKeylessBaseUrl } from "../lib/aiProviders";
 import ProviderHealthCard from "./ProviderHealthCard";
 import { libraryGroundingEnabled, setLibraryGroundingEnabled } from "../lib/aiLibrary";
@@ -146,6 +146,7 @@ export function AiAssistantCard() {
   const keyless = isKeylessBaseUrl(baseUrl);
   // 📚 منبعِ دانش (ریپوی DATA): سوئیچِ بازیابی + تستِ دسترسیِ همان مخزن
   const [libraryOn, setLibraryOn] = useState(libraryGroundingEnabled);
+  const [fallbackOn, setFallbackOn] = useState(aiFallbackEnabled);
   const [libraryProbe, setLibraryProbe] = useState<{ ok: boolean; msg: string } | null>(null);
   const [libraryBusy, setLibraryBusy] = useState(false);
   const testLibrary = async () => {
@@ -234,9 +235,12 @@ export function AiAssistantCard() {
                   onClick={() => {
                     setBaseUrl(preset.baseUrl);
                     setModel(preset.model);
-                    if (preset.keyless) setApiKey("");
+                    // قالب‌های «بدونِ کلید» حداکثر یک مقدارِ جایگزینِ عمومی دارند (نه رازِ کاربر)
+                    if (preset.keyless) setApiKey(preset.apiKey ?? "");
                     const keyLine = preset.keyless
-                      ? "کلید لازم نیست."
+                      ? preset.apiKey
+                        ? "ثبت‌نام لازم نیست (این درگاه یک مقدارِ جایگزینِ عمومی می‌خواهد که خودکار پر شد)."
+                        : "کلید لازم نیست."
                       : preset.keyUrl
                         ? `کلید را از ${preset.keyUrl} بگیر.`
                         : "";
@@ -267,12 +271,30 @@ export function AiAssistantCard() {
           )}
         </div>
 
+        {/* 🔁 زنجیرهٔ جانشین: اگر سرویسِ انتخابی ۴۲۹/شبکه داد، قالبِ رایگانِ بعدی */}
+        <div className="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+          <label className="flex items-start gap-2 cursor-pointer text-[11px] leading-6 text-slate-600 dark:text-slate-300">
+            <input
+              type="checkbox"
+              checked={fallbackOn}
+              onChange={(event) => { setFallbackOn(event.target.checked); setAiFallbackEnabled(event.target.checked); }}
+              className="mt-1.5 accent-violet-600"
+            />
+            <span>
+              🔁 اگر سرویسِ فعلی جواب نداد، قالبِ رایگانِ بعدی را امتحان کن
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                پیش‌فرض خاموش. با روشن‌کردنش، همان پیام (و فقط همان پیام) به‌ترتیب به درگاه‌های «بدونِ کلید» می‌رود
+                تا یکی پاسخ بدهد — برای وقتی سهمیهٔ یک درگاه پر می‌شود (۴۲۹) یا شبکه قطع است.
+              </span>
+            </span>
+          </label>
+        </div>
         {/* 🧪 سنجشِ سرویس‌ها: کدام قالبِ بدونِ کلید همین حالا جواب می‌دهد؟ */}
         <ProviderHealthCard
           onPick={(preset) => {
             setBaseUrl(preset.baseUrl);
             setModel(preset.model);
-            if (preset.keyless) setApiKey("");
+            if (preset.keyless) setApiKey(preset.apiKey ?? "");
             setPresetNote(`${preset.emoji} ${preset.label}: ${preset.quota}\nکلید لازم نیست. ${preset.note}`.trim());
             setResult(null);
           }}

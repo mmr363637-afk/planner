@@ -21,6 +21,9 @@
 //  • OVHcloud همان لایهٔ ناشناس را دارد (نرخِ رسمی ۲ درخواست در دقیقه).
 //  • **GitHub Models بازنشسته شد (۲۰۲۶-۰۷-۳۰)** — به‌عنوان قالب اضافه نشد.
 //  • Cerebras تریالِ کارت‌دار شد و Mistral در لایهٔ رایگان API نمی‌دهد؛ اضافه نشدند.
+//  • GrexLabs (api.grexlabs.in) کلید نمی‌خواهد و ۲۱ مدلِ :free دارد، ولی در بازبینی
+//    مشخص شد یک پروکسیِ واسط است که «دستورِ هویت» تزریق می‌کند و شناسهٔ مدل‌هایش
+//    تضمینی نیست (حتی اسمِ مدلی که وجود ندارد) — به‌عنوان منبعِ محتوای درسی اضافه نشد.
 //  • Zhipu z.ai مدل‌های Flash را «همیشه صفر» می‌دهد ولی کلیدِ ایمیل می‌خواهد → فقط
 //    در راهنما آمده، نه به‌عنوان قالبِ بدونِ کلید.
 //
@@ -40,6 +43,12 @@ export interface AiProviderPreset {
   model: string;
   /** «بدونِ کلید» — یعنی برای همین قالب هیچ کلیدی لازم نیست */
   keyless: boolean;
+  /**
+   * کلیدِ عمومیِ «ناشناس» برای درگاه‌هایی که هدرِ Authorization می‌خواهند ولی
+   * ثبت‌نام لازم ندارند (AI Horde: 0000000000) یا هر مقدارِ جایگزین (LLM7: unused).
+   * این یک راز نیست و مالِ کاربر هم نیست؛ فقط برای عبور از بررسیِ هدر است.
+   */
+  apiKey?: string;
   /** صفحه‌ی گرفتنِ کلید — فقط برای سرویس‌های کلیدداری */
   keyUrl?: string;
   /** سهمیه‌ی رایگان به‌زبانِ ساده */
@@ -98,8 +107,22 @@ export const AI_PROVIDER_PRESETS: AiProviderPreset[] = [
     baseUrl: "https://oai.aihorde.net/v1",
     model: "koboldcpp/Llama-3.2-3B-Instruct",
     keyless: true,
-    quota: "رایگان و بدونِ کلید — صفِ داوطلبانه (ممکن است چند ثانیه معطل شوی)",
+    // کلیدِ ناشناسِ خودِ Horde (نه ثبت‌نام، نه کلیدِ کاربر)
+    apiKey: "0000000000",
+    quota: "رایگان و بدونِ ثبت‌نام — صفِ داوطلبانه (ممکن است چند ثانیه معطل شوی)",
     note: "شبکهٔ داوطلبانهٔ مدل‌های باز؛ کلید لازم نیست ولی چون در صف می‌ایستد برای پرسش‌های کوتاه و خلاصه‌سازی مناسب‌تر است.",
+  },
+  {
+    id: "llm7",
+    label: "بدونِ کلید (LLM7)",
+    emoji: "🦙",
+    baseUrl: "https://api.llm7.io/v1",
+    model: "gpt-oss:20b",
+    keyless: true,
+    // LLM7 هر مقدارِ جایگزینی را به‌عنوان کلید می‌پذیرد (ثبت‌نام لازم نیست)
+    apiKey: "unused",
+    quota: "رایگان و بدونِ ثبت‌نام — سهمیهٔ روزانهٔ کوچک و اعلام‌نشده",
+    note: "دو مدلِ باز (gpt-oss:20b و gemma4:31b) بدونِ حساب؛ چون سهمیه‌اش منتشر نشده، اگر جواب نداد قالبِ دیگری را بزن.",
   },
 ];
 
@@ -144,7 +167,10 @@ export async function probeProvider(
     const res = await doFetch(`${preset.baseUrl}/chat/completions`, {
       method: "POST",
       signal: ctl.signal,
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(preset.apiKey ? { Authorization: `Bearer ${preset.apiKey}` } : {}),
+      },
       body: JSON.stringify({
         model: preset.model,
         messages: [{ role: "user", content: "Reply with exactly: OK" }],

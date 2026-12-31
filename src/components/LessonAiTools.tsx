@@ -23,6 +23,7 @@ import {
   podcastFromLesson,
   quizFromLesson,
   scenarioQuizFromLesson,
+  summarizeLesson,
   type LessonQuizQuestion,
 } from "../lib/aiLessonTools";
 import { lessonUrl } from "../lib/lessonLibrary";
@@ -34,17 +35,20 @@ import type { LessonMeta } from "../types";
 
 const TextReader = lazy(() => import("./TextReader"));
 
-type Tool = "cards" | "quiz" | "podcast" | "ask";
+type Tool = "cards" | "quiz" | "summary" | "podcast" | "ask";
 
 const TOOLS: { value: Tool; label: string }[] = [
   { value: "cards", label: "🃏 کارت" },
   { value: "quiz", label: "📝 آزمون" },
+  { value: "summary", label: "🧾 خلاصه" },
   { value: "podcast", label: "🎧 پادکست" },
   { value: "ask", label: "💬 بپرس" },
 ];
 
 interface Props {
   lesson: LessonMeta;
+  /** تبِ بازشونده در اولین نمایش (مثلاً «خلاصه» از جست‌وجو) */
+  initialTool?: Tool;
   /** مبحثِ متناظرِ درسنامه در اپ (اگر پیدا شده باشد) — کارت‌ها به همان می‌چسبند */
   topicId?: string | null;
   topicName?: string | null;
@@ -52,9 +56,9 @@ interface Props {
   onClose: () => void;
 }
 
-export default function LessonAiTools({ lesson, topicId, topicName, subjectName, onClose }: Props) {
-  const { state, addFlashcard, addMistake, toast } = useStore();
-  const [tool, setTool] = useState<Tool>("cards");
+export default function LessonAiTools({ lesson, topicId, topicName, subjectName, initialTool = "cards", onClose }: Props) {
+  const { state, addFlashcard, addMistake, updateTopic, toast } = useStore();
+  const [tool, setTool] = useState<Tool>(initialTool);
   const [connected, setConnected] = useState(aiConfigured);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -73,6 +77,9 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
   const [choice, setChoice] = useState<number | null>(null);
   /** پاسخ‌های انتخاب‌شده برای هر سؤال (null = بی‌پاسخ) — برای ثبتِ سؤال‌های غلط */
   const [picks, setPicks] = useState<(number | null)[]>([]);
+
+  // 🧾 خلاصه
+  const [summary, setSummary] = useState<string | null>(null);
 
   // 🎧 پادکست
   const [script, setScript] = useState<string | null>(null);
@@ -184,6 +191,37 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
     toast("متنِ پادکست ذخیره شد", "📄");
+  };
+
+  const generateSummary = () =>
+    void run(async () => {
+      const text = await summarizeLesson(lesson);
+      if (!alive.current) return;
+      setSummary(text);
+      trackFeature("ai_report");
+    });
+
+  /** 📝 خلاصه مستقیم در یادداشتِ مبحث می‌نشیند (همان یادداشتی که در «دروس من» می‌بینی) */
+  const saveSummaryToNote = () => {
+    if (!summary || !topicId) return;
+    const topic = state.topics.find((item) => item.id === topicId);
+    const existing = (topic?.description ?? "").trim();
+    const block = `📄 خلاصهٔ درسنامه (${lesson.title})\n${summary}`;
+    updateTopic(topicId, { description: existing ? `${existing}\n\n${block}` : block });
+    trackFeature("notes");
+    toast(`خلاصه در یادداشتِ ${topic ? `«${topic.name}»` : "مبحث"} ذخیره شد`, "📝");
+  };
+
+  const downloadSummary = () => {
+    if (!summary) return;
+    const blob = new Blob([`# خلاصهٔ «${lesson.title}»\n\n${summary}\n`], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `summary-${lesson.id.replace(/\//g, "-")}.txt`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast("خلاصه ذخیره شد", "📄");
   };
 
   const generatePodcast = () =>
@@ -382,6 +420,36 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                     <a href={url} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="ghost">↗ خودِ درسنامه</Button></a>
                   </div>
                 </div>
+              )}
+            </div>
+          )}
+
+          {tool === "summary" && (
+            <div className="space-y-3">
+              {!summary && (
+                <Button size="sm" disabled={busy} onClick={generateSummary}>
+                  🧾 خلاصهٔ امتحان‌محورِ این درسنامه
+                </Button>
+              )}
+              {summary && (
+                <>
+                  <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-[12px] leading-7 whitespace-pre-wrap text-slate-700 dark:text-slate-200">
+                    {summary}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {topicId ? (
+                      <Button size="sm" onClick={saveSummaryToNote}>📝 افزودن به یادداشتِ {topicName ? `«${topicName}»` : "مبحث"}</Button>
+                    ) : (
+                      <span className="text-[10px] text-slate-500 self-center">برای ذخیره در یادداشت، اول این درسنامه را به یک مبحث وصل کن.</span>
+                    )}
+                    <Button size="sm" variant="outline" onClick={() => setReading(true)}>🔊 خواندن</Button>
+                    <Button size="sm" variant="outline" onClick={downloadSummary}>📄 ذخیرهٔ متن</Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={generateSummary}>خلاصهٔ تازه</Button>
+                  </div>
+                  <p className="text-[10px] text-slate-500">
+                    خلاصه فقط از متنِ همین درسنامه ساخته می‌شود و در یادداشتِ مبحث، همراهِ بکاپ/سینکِ خودت می‌ماند.
+                  </p>
+                </>
               )}
             </div>
           )}

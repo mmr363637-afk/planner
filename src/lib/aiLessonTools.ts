@@ -32,6 +32,8 @@ export const LESSON_QUIZ_MIN = 4;
 export const LESSON_QUIZ_MAX = 15;
 /** سقفِ زمینهٔ پرسش از همین درسنامه (هم‌اندازهٔ بازیابیِ سراسری) */
 export const LESSON_ASK_BUDGET = 6_000;
+/** سقفِ خط‌های خلاصه (بیشتر از این، «خلاصه» نیست) */
+export const LESSON_SUMMARY_MAX_LINES = 24;
 
 export interface LessonQuizQuestion {
   question: string;
@@ -203,6 +205,41 @@ export async function podcastFromLesson(lesson: LessonMeta): Promise<string> {
   const text = requireText(await lessonText(lesson));
   const script = await requestAiChat(buildPodcastPrompt(lesson, text));
   return script.trim();
+}
+
+// ---------- 🧾 خلاصهٔ درسنامه (برای یادداشتِ مبحث / مرورِ سریع) ----------
+
+export function buildLessonSummaryPrompt(lesson: LessonMeta, text: string): AiChatMessage[] {
+  return [
+    {
+      role: "system",
+      content:
+        "تو خلاصه‌نویسِ درسنامه برای یک دانشجوی پزشکی هستی که فردا امتحان دارد. از «متنِ درسنامه»ی داده‌شده یک خلاصهٔ فشرده و امتحان‌محور بساز: " +
+        "۸ تا ۱۲ خط، هر خط با «•» شروع شود و یک نکتهٔ قابلِ حفظ داشته باشد. ترتیبِ پیشنهادی: تعریف/اهمیت، علائم و نشانه‌ها، تشخیص (یافتهٔ کلیدی/تصویربرداری/آزمایش)، درمان (خطِ اول و مواردِ جراحی/مداخله‌ای)، و ۱ تا ۲ «نکتهٔ آزمونی/دامِ رایج». " +
+        "قانون‌های سخت: فقط از همان متن؛ اگر بخشی در متن نبود، همان بخش را حذف کن و چیزی از خودت اضافه نکن. عدد، دوز و نامِ داروی ساختگی ممنوع. " +
+        `فارسیِ ساده، جمله‌های کوتاه، بدونِ مقدمه و بدونِ جملهٔ پایانیِ تشریفاتی. عنوان درسنامه: «${lesson.title}».`,
+    },
+    { role: "user", content: text },
+  ];
+}
+
+/** پاک‌سازیِ خلاصه: حذفِ حصارِ کد، خط‌های خالی، سقفِ خط، و «•» یکدست */
+export function parseLessonSummary(raw: string, maxLines = LESSON_SUMMARY_MAX_LINES): string {
+  const body = raw.replace(/```[a-z]*\n?/gi, "").replace(/```/g, "");
+  const lines = body
+    .split(/\r?\n/)
+    .map((line) => line.replace(/^\s*[-*–—]\s*/, "• ").replace(/^\s*(•)?\s*/, (match) => (match.includes("•") ? "• " : "")).trim())
+    .filter(Boolean)
+    .slice(0, maxLines);
+  const joined = lines.join("\n").trim();
+  if (!joined) throw new Error("خلاصه‌ای برنگشت؛ دوباره تلاش کن.");
+  return joined;
+}
+
+export async function summarizeLesson(lesson: LessonMeta): Promise<string> {
+  const text = requireText(await lessonText(lesson));
+  const raw = await requestAiChat(buildLessonSummaryPrompt(lesson, text));
+  return parseLessonSummary(raw);
 }
 
 // ---------- 💬 پرسش از همین درسنامه ----------

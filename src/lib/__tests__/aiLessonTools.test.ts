@@ -15,6 +15,7 @@ import {
   scenarioQuizFromLesson,
 } from "../aiLessonTools";
 import { buildScenarioQuizPrompt, LESSON_SCENARIO_COUNT } from "../aiLessonTools";
+import { LESSON_SUMMARY_MAX_LINES, buildLessonSummaryPrompt, parseLessonSummary, summarizeLesson } from "../aiLessonTools";
 import type { LessonMeta } from "../../types";
 
 const LESSON: LessonMeta = {
@@ -146,6 +147,39 @@ describe("🩺 سناریوی بالینی از درسنامه", () => {
   it("اگر مدل سناریوی قابلِ استفاده نداد، خطای روشن می‌دهد", async () => {
     vi.stubGlobal("fetch", routed(() => chatText("[]")));
     await expect(scenarioQuizFromLesson(LESSON)).rejects.toThrow(/قابلِ استفاده/);
+  });
+});
+
+describe("🧾 خلاصهٔ درسنامه", () => {
+  it("پرامپت، ساختارِ امتحان‌محور و ممنوعیتِ ساختنِ نکتهٔ تازه را می‌آورد", () => {
+    const system = buildLessonSummaryPrompt(LESSON, "متن")[0].content;
+    expect(system).toContain("آستنوز آئورت");
+    expect(system).toContain("۸ تا ۱۲ خط");
+    expect(system).toContain("فقط از همان متن");
+    expect(system).toContain("ساختگی ممنوع");
+  });
+
+  it("خط‌ها یکدست می‌شوند: حصارِ کد و ستاره‌ها حذف، «•» جای‌گذاری و سقفِ خط رعایت می‌شود", () => {
+    const raw = "```text\n- تعریف: تنگی آئورت\n* درمان: TAVR\n\n  خطِ خالی\n```";
+    const summary = parseLessonSummary(raw);
+    expect(summary.split("\n")).toEqual(["• تعریف: تنگی آئورت", "• درمان: TAVR", "خطِ خالی"]);
+    expect(parseLessonSummary("• یک\n• دو\n• سه", 2)).toBe("• یک\n• دو");
+    expect(LESSON_SUMMARY_MAX_LINES).toBeGreaterThan(8);
+  });
+
+  it("خروجیِ خالی خطای روشن می‌دهد (خلاصهٔ ساختگی نمی‌سازیم)", () => {
+    expect(() => parseLessonSummary("   \n ```\n``` ")).toThrow(/برنگشت/);
+  });
+
+  it("summarizeLesson از متنِ همان درسنامه خلاصه می‌سازد", async () => {
+    const fetchMock = routed(() => chatText("• تریاد: سنکوپ، آنژین، دیسپنه\n• درمان: جایگزینی دریچه"));
+    vi.stubGlobal("fetch", fetchMock);
+    const summary = await summarizeLesson(LESSON);
+    expect(summary).toContain("• تریاد");
+    const body = JSON.parse(fetchMock.mock.calls.at(-1)![1].body as string);
+    const prompt = JSON.stringify(body.messages);
+    expect(prompt).toContain("جایگزینی دریچه");
+    expect(prompt).not.toContain("منوی مخزن");
   });
 });
 

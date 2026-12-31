@@ -19,10 +19,12 @@ import {
   DEEP_SEARCH_HIT_LIMIT,
   DEEP_SEARCH_LESSON_LIMIT,
   deepSearch,
+  localSearch,
   queryTerms,
   titleSearch,
   type ContentHit,
 } from "../lib/contentSearch";
+import { useStore } from "../store";
 import { lessonUrl, loadLibraryManifest, type LibraryLoad } from "../lib/lessonLibrary";
 import { trackFeature } from "../lib/usage";
 import { cn } from "../utils/cn";
@@ -62,6 +64,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 }
 
 export default function ContentSearch({ open, onClose, initialQuery = "" }: Props) {
+  const { state } = useStore();
   const [query, setQuery] = useState(initialQuery);
   const [load, setLoad] = useState<LibraryLoad | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,7 +75,7 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
   const [note, setNote] = useState<string | null>(null);
   /** چند درسنامه از ابتدای کتابخانه برای دستهٔ بعدی بررسی شد (اسکنِ کل) */
   const [scanned, setScanned] = useState(0);
-  const [toolsFor, setToolsFor] = useState<LessonMeta | null>(null);
+  const [toolsFor, setToolsFor] = useState<{ lesson: LessonMeta; tool: "cards" | "summary" } | null>(null);
   const controller = useRef<AbortController | null>(null);
   const alive = useRef(true);
 
@@ -112,6 +115,16 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
   const manifest = load?.manifest ?? null;
   const allLessons = manifest?.lessons ?? [];
   const quick = useMemo(() => titleSearch(manifest, query), [manifest, query]);
+  // 🗂 دادهٔ خودِ کاربر (کارت‌ها و یادداشت‌ها) — محلی و بدونِ هیچ درخواستی
+  const local = useMemo(() => {
+    const items = [
+      ...(state.flashcards ?? []).map((card) => ({ kind: "card" as const, id: card.id, title: card.front, body: card.back })),
+      ...(state.topics ?? [])
+        .filter((topic) => (topic.description ?? "").trim().length > 0)
+        .map((topic) => ({ kind: "note" as const, id: topic.id, title: topic.name, body: topic.description ?? "" })),
+    ];
+    return localSearch(query, items);
+  }, [query, state.flashcards, state.topics]);
   const titlePool = useMemo(() => quick.map((hit) => hit.lesson), [quick]);
   const libraryPool = titlePool.length > 0 ? titlePool : allLessons;
   const batchStart = titlePool.length > 0 ? 0 : scanned;
@@ -238,11 +251,19 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
                       </a>
                       <button
                         type="button"
-                        onClick={() => setToolsFor(hit.lesson)}
+                        onClick={() => setToolsFor({ lesson: hit.lesson, tool: "cards" })}
                         className="shrink-0 text-[10px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-violet-300"
                         title="کارت، آزمون، پادکست و پرسش از همین درسنامه"
                       >
                         🧰
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setToolsFor({ lesson: hit.lesson, tool: "summary" })}
+                        className="shrink-0 text-[10px] px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-300 hover:border-violet-300"
+                        title="خلاصهٔ امتحان‌محورِ همین درسنامه"
+                      >
+                        🧾
                       </button>
                     </div>
                     <div className="text-[10px] text-slate-500 dark:text-slate-400">
@@ -276,6 +297,31 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
           </div>
         )}
 
+        {query.trim() && local.length > 0 && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">🗂 در کارت‌ها و یادداشت‌های من ({toFa(local.length)})</span>
+              <Chip>محلی — بدونِ ارسال به هیچ سرویسی</Chip>
+            </div>
+            <ul className="space-y-1.5 max-h-48 overflow-y-auto">
+              {local.map((hit) => (
+                <li key={`${hit.kind}-${hit.id}`} className="rounded-xl border border-slate-200 dark:border-slate-700 p-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 min-w-0 break-words">
+                      {hit.kind === "card" ? "🃏 " : "📝 "}
+                      {hit.title}
+                    </span>
+                    <span className="shrink-0 text-[10px] text-slate-400">{hit.kind === "card" ? "کارت" : "یادداشتِ مبحث"}</span>
+                  </div>
+                  <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400 mt-0.5">
+                    <Highlight text={hit.snippet} query={query} />
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
         {error && <p role="alert" className="text-[11px] leading-6 rounded-xl bg-rose-50 dark:bg-rose-950/30 text-rose-600 dark:text-rose-300 p-2.5">{error}</p>}
         {note && !error && <p className="text-[10px] text-slate-500">{note}</p>}
 
@@ -304,13 +350,22 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
                   <p className="text-[11px] leading-6 text-slate-600 dark:text-slate-300 mt-1">
                     <Highlight text={hit.snippet} query={query} />
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => setToolsFor(hit.lesson)}
-                    className="text-[10px] text-slate-500 hover:text-violet-600 dark:text-slate-400 mt-1"
-                  >
-                    🧰 ابزارهای این درسنامه
-                  </button>
+                  <div className="flex gap-3 mt-1">
+                    <button
+                      type="button"
+                      onClick={() => setToolsFor({ lesson: hit.lesson, tool: "cards" })}
+                      className="text-[10px] text-slate-500 hover:text-violet-600 dark:text-slate-400"
+                    >
+                      🧰 ابزارهای این درسنامه
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setToolsFor({ lesson: hit.lesson, tool: "summary" })}
+                      className="text-[10px] text-slate-500 hover:text-violet-600 dark:text-slate-400"
+                    >
+                      🧾 خلاصهٔ همین درسنامه
+                    </button>
+                  </div>
                 </li>
               ))}
             </ul>
@@ -320,7 +375,11 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
 
       {toolsFor && (
         <Suspense fallback={null}>
-          <LessonAiTools lesson={toolsFor} onClose={() => setToolsFor(null)} />
+          <LessonAiTools
+            lesson={toolsFor.lesson}
+            initialTool={toolsFor.tool}
+            onClose={() => setToolsFor(null)}
+          />
         </Suspense>
       )}
     </Modal>
