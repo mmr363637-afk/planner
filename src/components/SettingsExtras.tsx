@@ -7,6 +7,7 @@ import { getSupabaseConfig } from "../lib/supabaseSync";
 import { pushSupport, subscribePush, unsubscribePush } from "../lib/webpush";
 import { AI_CARD_COUNT_MAX, AI_CARD_COUNT_MIN, clearAiConfig, loadAiConfig, normalizeCardCount, parseCardCountInput, saveAiConfig, testAiConnection, type AiConfig } from "../lib/ai";
 import { AI_PROVIDER_PRESETS, isKeylessBaseUrl } from "../lib/aiProviders";
+import ProviderHealthCard from "./ProviderHealthCard";
 import { libraryGroundingEnabled, setLibraryGroundingEnabled } from "../lib/aiLibrary";
 import { getLibraryBase, loadLibraryManifest } from "../lib/lessonLibrary";
 import { resetUsage, usageReport } from "../lib/usage";
@@ -266,6 +267,16 @@ export function AiAssistantCard() {
           )}
         </div>
 
+        {/* 🧪 سنجشِ سرویس‌ها: کدام قالبِ بدونِ کلید همین حالا جواب می‌دهد؟ */}
+        <ProviderHealthCard
+          onPick={(preset) => {
+            setBaseUrl(preset.baseUrl);
+            setModel(preset.model);
+            if (preset.keyless) setApiKey("");
+            setPresetNote(`${preset.emoji} ${preset.label}: ${preset.quota}\nکلید لازم نیست. ${preset.note}`.trim());
+            setResult(null);
+          }}
+        />
         <input className={cn(inputClass, "text-xs")} dir="ltr" placeholder="baseUrl — مثلاً https://openrouter.ai/api/v1" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
         <input className={cn(inputClass, "text-xs")} dir="ltr" type="password" placeholder={keyless ? "API Key — لازم نیست (قالبِ بدونِ کلید)" : "API Key (فقط روی این دستگاه ذخیره می‌شود)"} value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
         <input className={cn(inputClass, "text-xs")} dir="ltr" placeholder="model — مثلاً openai/gpt-4o-mini" value={model} onChange={(e) => setModel(e.target.value)} />

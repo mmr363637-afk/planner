@@ -48,7 +48,7 @@ function routedFetch() {
     const body = String(init?.body ?? "");
     let content = "پاسخِ آزمایشی [منبع ۱]";
     if (body.includes("فلش‌کارت")) content = JSON.stringify(CARDS);
-    else if (body.includes("چهارگزینه")) content = JSON.stringify(QUIZ);
+    else if (body.includes("چهارگزینه") || body.includes("سناریویی")) content = JSON.stringify(QUIZ);
     else if (body.includes("پادکست")) content = PODCAST;
     return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content } }] }), { status: 200 }));
   });
@@ -74,6 +74,11 @@ function seed(withAi: boolean) {
 const savedCards = () => {
   const raw = localStorage.getItem("study-planner-v1");
   return (JSON.parse(raw ?? "{}") as { flashcards?: { front: string; back: string; topicId?: string }[] }).flashcards ?? [];
+};
+
+const savedMistakes = () => {
+  const raw = localStorage.getItem("study-planner-v1");
+  return (JSON.parse(raw ?? "{}") as { mistakes?: { question: string; answer?: string; topicId?: string }[] }).mistakes ?? [];
 };
 
 const renderTools = (onClose = () => {}) =>
@@ -133,6 +138,39 @@ describe("🧰 ابزارهای درسنامه", () => {
     expect(screen.getByText(/^✅ درست\./)).toBeTruthy();
     fireEvent.click(screen.getByText("پایانِ آزمون"));
     expect(await screen.findByText(/نتیجه: ۱ از ۲/)).toBeTruthy();
+  });
+
+
+  it("🩺 سناریوی بالینی: سؤالِ وینیت‌دار می‌آید و سمتِ درخواست با پرامپتِ سناریو فرق دارد", async () => {
+    seed(true);
+    const fetchMock = routedFetch();
+    vi.stubGlobal("fetch", fetchMock);
+    renderTools();
+    fireEvent.click(await screen.findByText("📝 آزمون"));
+    fireEvent.click(screen.getByText("🩺 سناریوی بالینی"));
+    fireEvent.click(screen.getByText("🩺 ساختِ سناریو از این درسنامه"));
+    expect(await screen.findByText("تریاد کلاسیک تنگی آئورت کدام است؟")).toBeTruthy();
+    const chatCall = fetchMock.mock.calls.find((call) => String(call[0]).includes("chat"));
+    const prompt = String(chatCall?.[1]?.body ?? "");
+    expect(prompt).toContain("سناریوییِ بالینی");
+    expect(prompt).toContain("وینیت");
+  });
+
+  it("📥 سؤال‌های غلط با یک دکمه به دفتر اشتباهات می‌روند", async () => {
+    seed(true);
+    vi.stubGlobal("fetch", routedFetch());
+    renderTools();
+    fireEvent.click(await screen.findByText("📝 آزمون"));
+    fireEvent.click(screen.getByText("📝 ساختِ آزمون از این درسنامه"));
+    await screen.findByText("تریاد کلاسیک تنگی آئورت کدام است؟");
+    // سؤالِ اول را غلط می‌زنیم
+    fireEvent.click(screen.getByText("تب و سرفه"));
+    fireEvent.click(screen.getByText("سؤالِ بعدی"));
+    fireEvent.click(screen.getByText("جایگزینی دریچه"));
+    fireEvent.click(screen.getByText("پایانِ آزمون"));
+    fireEvent.click(await screen.findByText(/ثبتِ .* سؤالِ غلط در دفتر اشتباهات/));
+    await waitFor(() => expect(savedMistakes()).toHaveLength(1));
+    expect(savedMistakes()[0]).toMatchObject({ answer: "سنکوپ، آنژین، دیسپنه", topicId: "t1" });
   });
 
   it("🎧 پادکست: متنِ گفتاری می‌آید و با متن‌خوان قابلِ پخش است", async () => {

@@ -16,7 +16,15 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import { aiConfigured, subscribeAiConfig, normalizeCardCount, type AiCard } from "../lib/ai";
-import { askLesson, cardsFromLesson, podcastFromLesson, quizFromLesson, type LessonQuizQuestion } from "../lib/aiLessonTools";
+import {
+  LESSON_SCENARIO_COUNT,
+  askLesson,
+  cardsFromLesson,
+  podcastFromLesson,
+  quizFromLesson,
+  scenarioQuizFromLesson,
+  type LessonQuizQuestion,
+} from "../lib/aiLessonTools";
 import { lessonUrl } from "../lib/lessonLibrary";
 import { toFa } from "../lib/jalali";
 import { trackFeature } from "../lib/usage";
@@ -45,7 +53,7 @@ interface Props {
 }
 
 export default function LessonAiTools({ lesson, topicId, topicName, subjectName, onClose }: Props) {
-  const { state, addFlashcard, toast } = useStore();
+  const { state, addFlashcard, addMistake, toast } = useStore();
   const [tool, setTool] = useState<Tool>("cards");
   const [connected, setConnected] = useState(aiConfigured);
   const [busy, setBusy] = useState(false);
@@ -58,11 +66,13 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [countText, setCountText] = useState(String(normalizeCardCount(state.settings.aiCardCount)));
 
-  // 📝 آزمون
+  // 📝 آزمون (معمولی یا سناریوی بالینی)
+  const [quizMode, setQuizMode] = useState<"plain" | "scenario">("plain");
   const [quiz, setQuiz] = useState<LessonQuizQuestion[] | null>(null);
   const [quizIndex, setQuizIndex] = useState(0);
   const [choice, setChoice] = useState<number | null>(null);
-  const [score, setScore] = useState(0);
+  /** پاسخ‌های انتخاب‌شده برای هر سؤال (null = بی‌پاسخ) — برای ثبتِ سؤال‌های غلط */
+  const [picks, setPicks] = useState<(number | null)[]>([]);
 
   // 🎧 پادکست
   const [script, setScript] = useState<string | null>(null);
@@ -131,16 +141,50 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
     setPicked(new Set());
   };
 
+  const score = picks.reduce<number>(
+    (sum, pick, index) => (pick !== null && quiz && pick === quiz[index]?.answerIndex ? sum + 1 : sum),
+    0,
+  );
+  const wrongPicks = quiz ? quiz.filter((question, index) => picks[index] !== null && picks[index] !== question.answerIndex) : [];
+
   const generateQuiz = () =>
     void run(async () => {
-      const list = await quizFromLesson(lesson);
+      const list = quizMode === "scenario" ? await scenarioQuizFromLesson(lesson, LESSON_SCENARIO_COUNT) : await quizFromLesson(lesson);
       if (!alive.current) return;
       setQuiz(list);
       setQuizIndex(0);
       setChoice(null);
-      setScore(0);
+      setPicks(list.map(() => null));
       trackFeature("exam_sim");
     });
+
+  /** 📥 سؤال‌های غلط مستقیم به دفتر اشتباهات می‌روند تا در مرورِ فردا بیایند */
+  const saveWrongToMistakes = () => {
+    if (wrongPicks.length === 0) return;
+    for (const question of wrongPicks) {
+      addMistake({
+        question: question.question,
+        answer: question.options[question.answerIndex],
+        cause: quizMode === "scenario" ? "سناریوی بالینیِ درسنامه" : "آزمونِ درسنامه",
+        ...(topicId ? { topicId } : {}),
+      });
+    }
+    trackFeature("mistakes");
+    toast(`${toFa(wrongPicks.length)} سؤالِ غلط به دفتر اشتباهات رفت`, "📥");
+  };
+
+  /** 📄 دانلودِ متنِ پادکست برای شنیدنِ بعدی (فایلِ ساده، بدونِ سرور) */
+  const downloadScript = () => {
+    if (!script) return;
+    const blob = new Blob([`# پادکستِ «${lesson.title}»\n\n${script}\n`], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `podcast-${lesson.id.replace(/\//g, "-")}.txt`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    toast("متنِ پادکست ذخیره شد", "📄");
+  };
 
   const generatePodcast = () =>
     void run(async () => {
@@ -244,7 +288,25 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
 
           {tool === "quiz" && (
             <div className="space-y-3">
-              {!quiz && <Button size="sm" disabled={busy} onClick={generateQuiz}>📝 ساختِ آزمون از این درسنامه</Button>}
+              <Segmented
+                value={quizMode}
+                onChange={(value) => {
+                  setQuizMode(value as "plain" | "scenario");
+                  setQuiz(null);
+                  setPicks([]);
+                  setChoice(null);
+                  setQuizIndex(0);
+                }}
+                options={[
+                  { value: "plain", label: "📝 چهارگزینه‌ای" },
+                  { value: "scenario", label: "🩺 سناریوی بالینی" },
+                ]}
+              />
+              {!quiz && (
+                <Button size="sm" disabled={busy} onClick={generateQuiz}>
+                  {quizMode === "scenario" ? "🩺 ساختِ سناریو از این درسنامه" : "📝 ساختِ آزمون از این درسنامه"}
+                </Button>
+              )}
               {current && (
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-[10px] text-slate-500">
@@ -265,7 +327,11 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                           disabled={revealed}
                           onClick={() => {
                             setChoice(index);
-                            if (isAnswer) setScore((value) => value + 1);
+                            setPicks((previous) => {
+                              const next = [...previous];
+                              next[quizIndex] = index;
+                              return next;
+                            });
                           }}
                           className={cn(
                             "text-right text-[12px] leading-6 rounded-xl border px-3 py-2 transition-colors",
@@ -309,6 +375,9 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                     {score === quiz.length ? "همه درست — این بخش را بلدی." : "سؤال‌های خطا را با بخشِ همان سؤال در درسنامه مرور کن."}
                   </p>
                   <div className="flex flex-wrap gap-2">
+                    {wrongPicks.length > 0 && (
+                      <Button size="sm" onClick={saveWrongToMistakes}>📥 ثبتِ {toFa(wrongPicks.length)} سؤالِ غلط در دفتر اشتباهات</Button>
+                    )}
                     <Button size="sm" variant="outline" onClick={generateQuiz} disabled={busy}>آزمونِ تازه</Button>
                     <a href={url} target="_blank" rel="noopener noreferrer"><Button size="sm" variant="ghost">↗ خودِ درسنامه</Button></a>
                   </div>
@@ -325,7 +394,8 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                   <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 p-3 text-[12px] leading-7 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{script}</div>
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => setReading(true)}>🔊 پخش با متن‌خوان</Button>
-                    <Button size="sm" variant="outline" disabled={busy} onClick={generatePodcast}>نوشتنِ دوباره</Button>
+                    <Button size="sm" variant="outline" onClick={downloadScript}>📄 ذخیرهٔ متن</Button>
+                    <Button size="sm" variant="ghost" disabled={busy} onClick={generatePodcast}>نوشتنِ دوباره</Button>
                   </div>
                   <p className="text-[10px] text-slate-500">
                     متن‌خوان از موتور گفتارِ خودِ دستگاه استفاده می‌کند: آفلاین، بدونِ سرور و بدونِ مصرفِ سهمیه.

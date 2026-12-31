@@ -12,7 +12,9 @@ import {
   parseLessonQuiz,
   podcastFromLesson,
   quizFromLesson,
+  scenarioQuizFromLesson,
 } from "../aiLessonTools";
+import { buildScenarioQuizPrompt, LESSON_SCENARIO_COUNT } from "../aiLessonTools";
 import type { LessonMeta } from "../../types";
 
 const LESSON: LessonMeta = {
@@ -120,6 +122,30 @@ describe("📝 آزمونِ درسنامه: ساختِ پرامپت و پاک‌
   it("اگر مدل خروجیِ بی‌مصرف بدهد، خطای روشن می‌دهد", async () => {
     vi.stubGlobal("fetch", routed(() => chatText("متأسفم، سؤالی ندارم.")));
     await expect(quizFromLesson(LESSON)).rejects.toThrow(/قابلِ استفاده/);
+  });
+});
+
+describe("🩺 سناریوی بالینی از درسنامه", () => {
+  it("پرامپت، وینیت و پرسشِ بالینی و قراردادِ JSON را می‌خواهد", () => {
+    const system = buildScenarioQuizPrompt(LESSON, "متن", LESSON_SCENARIO_COUNT)[0].content;
+    expect(system).toContain("سناریوییِ بالینی");
+    expect(system).toContain("سن و جنس");
+    expect(system).toContain("بهترین قدمِ بعدی");
+    expect(system).toContain("عدد و آزمایشِ ساختگی نساز");
+    expect(system).toContain("`answer`");
+    expect(system).toContain("آستنوز آئورت");
+  });
+
+  it("خروجی با همان پاک‌سازیِ سخت‌گیرانه پذیرفته می‌شود", async () => {
+    vi.stubGlobal("fetch", routed(() => chatJson(QUESTIONS)));
+    const questions = await scenarioQuizFromLesson(LESSON, 4);
+    expect(questions).toHaveLength(2);
+    expect(questions[0].options).toHaveLength(4);
+  });
+
+  it("اگر مدل سناریوی قابلِ استفاده نداد، خطای روشن می‌دهد", async () => {
+    vi.stubGlobal("fetch", routed(() => chatText("[]")));
+    await expect(scenarioQuizFromLesson(LESSON)).rejects.toThrow(/قابلِ استفاده/);
   });
 });
 

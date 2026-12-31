@@ -38,6 +38,7 @@ import type { LessonMeta, LibrarySubjectMeta } from "../types";
 // 🧰 ابزارهای درسنامه (کارت/آزمون/پادکست/بپرس) فقط هنگامِ نیاز لود می‌شوند تا
 // باز شدنِ کتابخانه سبک بماند.
 const LessonAiTools = lazy(() => import("./LessonAiTools"));
+const ContentSearch = lazy(() => import("./ContentSearch"));
 
 /**
  * 📖 کتابخانهٔ درسنامه — نمایِ اپ از مخزنِ محتوای HTML.
@@ -364,6 +365,7 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
   const [subjectKey, setSubjectKey] = useState<string | "all">("all");
   const [onlyUnfinished, setOnlyUnfinished] = useState(false);
   const [reading, setReading] = useState<LessonMeta | null>(null);
+  const [contentSearch, setContentSearch] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
   const [newVersion, setNewVersion] = useState<string | null>(null);
@@ -615,6 +617,13 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
                 </button>
               )}
             </div>
+            <button
+              type="button"
+              onClick={() => setContentSearch(true)}
+              className="w-full text-[10px] py-1.5 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 text-slate-500 dark:text-slate-400 hover:border-violet-400 hover:text-violet-600 dark:hover:text-violet-300 transition-colors"
+            >
+              🔎 جست‌وجوی سراسری در محتوا — عنوان‌ها و متنِ درسنامه‌ها{query.trim() ? ` («${query.trim()}»)` : ""}
+            </button>
             <div className="flex flex-wrap gap-1">
               <Chip active={subjectKey === "all"} onClick={() => setSubjectKey("all")} className="!text-[10px]">
                 همهٔ درس‌ها
@@ -798,6 +807,11 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
         )}
       </div>
 
+      {contentSearch && (
+        <Suspense fallback={null}>
+          <ContentSearch open initialQuery={query} onClose={() => setContentSearch(false)} />
+        </Suspense>
+      )}
       {reading && (
         <LessonReader
           lesson={reading}

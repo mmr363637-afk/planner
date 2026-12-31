@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -10,7 +10,14 @@ import {
   normalizeCardCount,
   parseCardCountInput,
 } from "../ai";
-import { AI_PROVIDER_PRESETS, aiProviderPreset, isKeylessBaseUrl } from "../aiProviders";
+import {
+  AI_PROVIDER_PRESETS,
+  aiProviderPreset,
+  fastestWorkingProvider,
+  isKeylessBaseUrl,
+  probeKeylessProviders,
+  probeProvider,
+} from "../aiProviders";
 
 // ===== 🆓 «بدونِ کلید» + 🃏 تعداد کارتِ دستی =====
 // درخواست کاربر: «کلید API را هم برای رایگان‌ها پیدا کن؛ اگر پیدا نمی‌شود حذفش کن»
@@ -106,5 +113,83 @@ describe("تعداد کارتِ ساخت هوشمند — دستی، بدونِ 
     expect(buildCardPrompt("متن", 37)[0].content).toContain("کارتِ تکراری");
     // ورودی خراب ⇒ همان پیش‌فرض در پرامپت
     expect(buildCardPrompt("متن", Number.NaN)[0].content).toContain(String(AI_CARD_COUNT_DEFAULT));
+  });
+});
+
+// ===== 🧪 سنجشِ سرویس‌های بدونِ کلید =====
+// درگاه‌های آزاد شلوغ می‌شوند؛ این سنجش می‌گوید همین حالا کدام‌ها جواب می‌دهند،
+// با یک درخواستِ ۱۶ توکنی و بدونِ هیچ کلید و بدونِ هیچ داده‌ای از اپ.
+
+describe("🧪 سنجشِ سلامتِ قالب‌های بدونِ کلید", () => {
+  const preset = (id: string) => {
+    const found = aiProviderPreset(id);
+    if (!found) throw new Error(`قالبِ ${id} نیست`);
+    return found;
+  };
+
+  it("قالبِ سالم: ok، زمانِ پاسخ و پیامِ فارسی", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] }), { status: 200 }),
+    );
+    const result = await probeProvider(preset("pollinations"), { fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(result.ok).toBe(true);
+    expect(result.detail).toContain("پاسخ داد");
+    // درخواست دقیقاً به مسیرِ سازگار با OpenAI می‌رود و هیچ کلیدی نمی‌فرستد
+    const [url, init] = fetchImpl.mock.calls[0];
+    expect(String(url)).toBe("https://text.pollinations.ai/openai/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
+    expect(result.preset.id).toBe("pollinations");
+  });
+
+  it("۴۲۹ یعنی سهمیه پر است (پیامِ روشن، نه خطای خام)", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("slow down", { status: 429 }));
+    const result = await probeProvider(preset("kilo"), { fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(result.ok).toBe(false);
+    expect(result.detail).toContain("۴۲۹");
+  });
+
+  it("خطای شبکه/CORS به فارسی ترجمه می‌شود", async () => {
+    const fetchImpl = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const result = await probeProvider(preset("aihorde"), { fetchImpl: fetchImpl as unknown as typeof fetch });
+    expect(result.ok).toBe(false);
+    expect(result.detail).toMatch(/دسترس نبود|شبکه/);
+  });
+
+  it("همهٔ قالب‌ها یکی‌یکی سنجیده می‌شوند و سریع‌ترین سالم پیدا می‌شود", async () => {
+    const fetchImpl = vi.fn((url: string) => {
+      if (String(url).includes("kilo")) return Promise.reject(new TypeError("Failed to fetch"));
+      return Promise.resolve(new Response(JSON.stringify({ choices: [{ message: { content: "OK" } }] }), { status: 200 }));
+    });
+    const seen: string[] = [];
+    const results = await probeKeylessProviders({
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      onResult: (result) => seen.push(result.id),
+    });
+    expect(results).toHaveLength(AI_PROVIDER_PRESETS.length);
+    expect(seen).toHaveLength(AI_PROVIDER_PRESETS.length);
+    // Ollama لوکال آخر بررسی می‌شود (سریع رد می‌شود)
+    expect(seen[seen.length - 1]).toBe("ollama");
+    const fastest = fastestWorkingProvider(results);
+    expect(fastest).not.toBeNull();
+    expect(fastest!.ok).toBe(true);
+    expect(fastest!.preset.baseUrl).not.toContain("kilo");
+  });
+
+  it("و اگر هیچ‌کدام سالم نبود، سریع‌ترین «null» است (نه انتخابِ الکی)", () => {
+    expect(fastestWorkingProvider([])).toBeNull();
+    expect(
+      fastestWorkingProvider([
+        { id: "a", label: "a", emoji: "a", ok: false, ms: 10, detail: "", preset: preset("pollinations") },
+      ]),
+    ).toBeNull();
+  });
+
+  it("دو درگاهِ تازه‌ی بدونِ کلید (Kilo و AI Horde) با مدل و آدرسِ مستندشان قالب دارند", () => {
+    expect(aiProviderPreset("kilo")?.baseUrl).toBe("https://ai-gateway.kilo.ai/api/v1");
+    expect(aiProviderPreset("kilo")?.model).toBe("kilo-auto/free");
+    expect(aiProviderPreset("aihorde")?.baseUrl).toBe("https://oai.aihorde.net/v1");
+    expect(aiProviderPreset("aihorde")?.keyless).toBe(true);
+    // GitHub Models بازنشسته شده (۲۰۲۶-۰۷-۳۰) و نباید به‌عنوان قالب برگردد
+    expect(AI_PROVIDER_PRESETS.some((p) => /github|models\.github/i.test(p.baseUrl))).toBe(false);
   });
 });

@@ -25,6 +25,8 @@ import type { LessonMeta } from "../types";
 export const LESSON_TEXT_BUDGET = 12_000;
 /** تعدادِ پیش‌فرضِ سؤالِ آزمون */
 export const LESSON_QUIZ_COUNT = 8;
+/** تعدادِ پیش‌فرضِ سؤالِ سناریویی (هر سؤال یک وینیتِ بالینی است) */
+export const LESSON_SCENARIO_COUNT = 5;
 /** کمترین/بیشترین سؤالِ آزمون */
 export const LESSON_QUIZ_MIN = 4;
 export const LESSON_QUIZ_MAX = 15;
@@ -135,8 +137,46 @@ export function parseLessonQuiz(raw: string, limit = LESSON_QUIZ_MAX): LessonQui
 }
 
 export async function quizFromLesson(lesson: LessonMeta, count = LESSON_QUIZ_COUNT): Promise<LessonQuizQuestion[]> {
+  return runQuiz(lesson, count, buildLessonQuizPrompt);
+}
+
+/**
+ * 🩺 سناریوی بالینی — همان قراردادِ JSONِ آزمون، ولی هر سؤال یک وینیتِ کوتاه است
+ * (بیمارِ فرضی با شرح‌حال/یافته‌ها) و پرسش «بهترین قدمِ بعدی / تشخیصِ محتمل» از همان متن.
+ * چون از `parseLessonQuiz` رد می‌شود، سؤالِ ناقص یا بی‌پاسخ هم مثلِ آزمونِ معمولی حذف می‌شود.
+ */
+export function buildScenarioQuizPrompt(lesson: LessonMeta, text: string, count: number): AiChatMessage[] {
+  const n = Math.min(LESSON_QUIZ_MAX, Math.max(LESSON_QUIZ_MIN, Math.floor(count) || LESSON_SCENARIO_COUNT));
+  return [
+    {
+      role: "system",
+      content:
+        `تو معلمِ بالینیِ یک دانشجوی پزشکی هستی. از «متنِ درسنامه»ی داده‌شده تا ${n} سؤالِ **سناریوییِ بالینی** بساز. ` +
+        "هر سؤال یک وینیتِ کوتاه و واقع‌نما باشد (سن و جنس، شکایتِ اصلی، یک یافتهٔ معاینه یا آزمایش، و اگر متن اجازه می‌دهد یک نکتهٔ سیرِ بیماری) و بعد یک پرسشِ روشن: بهترین قدمِ بعدی، تشخیصِ محتمل، یا تفسیرِ یافته. " +
+        "خروجی را فقط به‌صورت یک آرایهٔ JSON معتبر بده، بدونِ توضیحِ اضافه: " +
+        '[{"question":"وینیت + پرسش","options":["گزینه ۱","گزینه ۲","گزینه ۳","گزینه ۴"],"answer":0,"explanation":"یک خط استدلال","section":"عنوانِ بخشِ متن"}] ' +
+        "قانون‌های سخت: (۱) همهٔ داده‌های وینیت و پاسخ باید از همان متن پشتیبانی شوند؛ عدد و آزمایشِ ساختگی نساز. " +
+        "(۲) یک پاسخِ درست و سه گزینهٔ انحرافیِ نزدیک (تشخیص‌های افتراقیِ همان متن). (۳) `answer` اندیسِ صفرپایه است. " +
+        "(۴) وینیت کوتاه باشد (۲ تا ۴ جمله) و صورتِ سؤال در انتهای همان رشته بیاید. " +
+        "(۵) `section` را عیناً از عنوان‌های متن بردار. فارسی و بدونِ حشو. " +
+        `عنوانِ درسنامه: «${lesson.title}».`,
+    },
+    { role: "user", content: text },
+  ];
+}
+
+export async function scenarioQuizFromLesson(lesson: LessonMeta, count = LESSON_SCENARIO_COUNT): Promise<LessonQuizQuestion[]> {
+  return runQuiz(lesson, count, buildScenarioQuizPrompt);
+}
+
+/** مسیرِ مشترکِ آزمون و سناریو: متن → پرامپت → پاک‌سازیِ سخت‌گیرانه */
+async function runQuiz(
+  lesson: LessonMeta,
+  count: number,
+  build: (lesson: LessonMeta, text: string, count: number) => AiChatMessage[],
+): Promise<LessonQuizQuestion[]> {
   const text = requireText(await lessonText(lesson));
-  const raw = await requestAiChat(buildLessonQuizPrompt(lesson, text, count));
+  const raw = await requestAiChat(build(lesson, text, count));
   const questions = parseLessonQuiz(raw, Math.min(LESSON_QUIZ_MAX, Math.max(LESSON_QUIZ_MIN, count)));
   if (questions.length === 0) throw new Error("مدل سؤالِ قابلِ استفاده نداد؛ دوباره تلاش کن یا متنِ کوتاه‌تری انتخاب کن.");
   return questions;

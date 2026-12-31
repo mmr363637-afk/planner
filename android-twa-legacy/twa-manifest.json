@@ -20,8 +20,8 @@
     "path": "./android.keystore",
     "alias": "android"
   },
-  "appVersionName": "1.34.0",
-  "appVersionCode": 13400,
+  "appVersionName": "1.35.0",
+  "appVersionCode": 13500,
   "shortcuts": [
     {
       "name": "شروع مطالعه",
@@ -62,5 +62,5 @@
   "fileHandlers": [],
   "launchHandlerClientMode": "",
   "displayOverride": [],
-  "appVersion": "1.34.0"
+  "appVersion": "1.35.0"
 }
