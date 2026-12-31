@@ -8,6 +8,7 @@ import { aggregateStatus, depthOf, isParentTopic, sortedForDisplay } from "../li
 import { topicEta } from "../lib/eta";
 import { studyByTopic } from "../lib/stats";
 import SkillTree from "../components/SkillTree";
+import ContentCoverageCard from "../components/ContentCoverageCard";
 // 📖 کتابخانهٔ درسنامه (مخزنِ محتوا) — به‌صورت lazy لود می‌شود تا مانیفستِ بیرونی فقط در زمانِ باز شدن گرفته شود
 const LessonLibrary = lazy(() => import("../components/LessonLibrary"));
 // 🎨🧪 اسکچ‌نوت و آزمایشگاه تعاملی — همان مخزن، همان الگو (lazy)
@@ -117,6 +118,8 @@ export default function SubjectsPage() {
           <Button variant="secondary" size="sm" onClick={loadSampleData}>📚 افزودن / به‌روزرسانی نمونه‌های پزشکی</Button>
         </Card>
       )}
+      {/* 🗺 پوششِ محتوا — آفلاین: مبحث‌های خودت در برابر درسنامه‌های مخزن */}
+      <ContentCoverageCard />
       {state.subjects.length === 0 ? (
         <EmptyState
           icon="📚"

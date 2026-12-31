@@ -21,6 +21,9 @@ const answer = (text = "یک قدم کوچک: بیست دقیقه مرور.") =>
 function seed(connected = true) {
   localStorage.clear();
   sessionStorage.clear();
+  // در این فایل مسیرِ «کتابخانه» خاموش است تا شمارشِ درخواست‌ها و بدنهٔ پرامپتِ
+  // گفت‌وگو دقیقاً همان چیزی بماند که بوده؛ بازیابیِ کتابخانه describe جدا دارد.
+  localStorage.setItem("sp_ai_library_grounding", "0");
   localStorage.setItem("study-planner-v1", JSON.stringify({
     subjects: [{ id: "s1", name: "قلب", color: "#f00", priority: "high", createdAt: 0 }],
     topics: [{ id: "t1", subjectId: "s1", name: "نوار قلب", description: SECRET, volume: 1, estimatedMinutes: 60, priority: "high", difficulty: 2, status: "learning", createdAt: 0 }],
@@ -131,7 +134,7 @@ describe("گفت‌وگو، رضایت و خطاها", () => {
     vi.stubGlobal("fetch", fetchMock);
     render(<Harness />);
     const input = await openConnected();
-    const checkbox = screen.getByRole("checkbox") as HTMLInputElement;
+    const checkbox = screen.getByRole("checkbox", { name: /خلاصهٔ این بخش را هم بفرست/ }) as HTMLInputElement;
     expect(checkbox.checked).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: /امروز از کجا شروع کنم/ }));
     expect(input.value).toBe("امروز از کجا شروع کنم؟");
@@ -159,7 +162,7 @@ describe("گفت‌وگو، رضایت و خطاها", () => {
     expect(localStorage.getItem("study-planner-v1")).not.toContain("یک قدم کوچک: بیست دقیقه مرور.");
     close();
     await openConnected();
-    expect((screen.getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByRole("checkbox", { name: /خلاصهٔ این بخش را هم بفرست/ }) as HTMLInputElement).checked).toBe(false);
     expect(screen.getAllByText("یک قدم کوچک: بیست دقیقه مرور.")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "پاک‌کردن گفت‌وگو" }));
     expect(screen.queryByText("یک قدم کوچک: بیست دقیقه مرور.")).toBeNull();

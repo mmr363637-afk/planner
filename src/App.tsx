@@ -14,7 +14,7 @@ import MoreMenu, { MORE_MENU_LAYOUT, MoreMenuButton, type MoreMenuSection } from
 import GuideVideos from "./components/GuideVideos";
 import ShortcutModals, { isShortcutTarget } from "./components/ShortcutModals";
 import { OPEN_GUIDE_EVENT, OPEN_WHATS_NEW_EVENT } from "./lib/appEvents";
-import AiAssistant, { AiAssistantTrigger } from "./components/AiAssistant";
+import AiAssistant, { AiAssistantFab, AiAssistantTrigger } from "./components/AiAssistant";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { APP_VERSION } from "./lib/appVersion";
 import { LATEST_CHANGELOG_VERSION } from "./lib/changelog";
@@ -865,6 +865,9 @@ function Shell() {
 
         {/* دکمه‌ی شناور افزودن سریع — همه‌جا به‌جز تنظیمات */}
         {nav.tab !== "settings" && <QuickAddFab />}
+
+        {/* 🤖 دکمه‌ی شناورِ دستیار هوشمند — گوشه‌ی پایین-چپ (آیکون سربرگ هم سرِ جایش است) */}
+        {nav.tab !== "settings" && <AiAssistantFab />}
 
         {/* نوار بازگردانی آخرین حذف (Undo) */}
         {lastDeleted && (

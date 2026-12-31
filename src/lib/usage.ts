@@ -30,6 +30,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   ai_tutor: "توضیح هوشمند اشتباه",
   ai_report: "روایت هوشمند هفته",
   ai_assistant: "گفت‌وگو با دستیار سراسری",
+  ai_library: "پاسخ با منبعِ کتابخانهٔ درسنامه (مخزنِ DATA)",
   voice_log: "ثبت مطالعه با صدا",
   exam_sim: "شبیه‌ساز آزمون",
   ghost_share: "اشتراک سایه با دوست",
