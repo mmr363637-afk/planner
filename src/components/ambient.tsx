@@ -111,9 +111,7 @@ function SleepTimerSection({
           );
         })}
       </div>
-      <p className="text-[10px] leading-relaxed text-slate-400 mt-2">
-        در حالت «دائمی» صدا تا وقتی خودت متوقفش کنی پخش می‌شود؛ با انتخاب یک مدت، بعد از آن خودکار خاموش می‌شود (مثلاً موقع خواب).
-      </p>
+      <p className="text-[10px] leading-relaxed text-slate-400 mt-2">در حالت «دائمی» صدا تا وقتی خودت متوقفش کنی پخش می‌شود؛ با انتخاب یک مدت.</p>
     </div>
   );
 }
@@ -434,10 +432,7 @@ export function AmbientMixerModal() {
         );
       })}
 
-      <p className="text-[10px] leading-relaxed text-slate-400 mt-4">
-        این صداها در لحظه روی دستگاهت ساخته می‌شوند (نه فایل صوتی): بی‌نهایت و بدون درزِ تکرار پخش می‌شوند، اینترنت مصرف
-        نمی‌کنند و آفلاین هم کار می‌کنند. «موسیقی زنده» هم هر بار از نو آهنگ‌سازی می‌شود 🎹
-      </p>
+      <p className="text-[10px] leading-relaxed text-slate-400 mt-4">این صداها لحظه‌ای روی دستگاهت ساخته می‌شوند.</p>
     </Modal>
   );
 }

@@ -129,9 +129,10 @@ describe("📖 کتابخانهٔ درسنامه — آنچه از مخزنِ م
     const fetchMock = onlineFetch();
     vi.stubGlobal("fetch", fetchMock as unknown as typeof fetch);
     await openLibrary();
-    // دقیقاً یک درخواست: manifest.json — متنِ HTML هیچ درسنامه‌ای گرفته نشده
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(String(fetchMock.mock.calls[0][0])).toBe(`${DEFAULT_LIBRARY_BASE}manifest.json`);
+    // فهرستِ درسنامه‌ها: دقیقاً manifest.json — متنِ HTML هیچ درسنامه‌ای گرفته نشده.
+    // (فهرستِ مراجع، refs/manifest.json، فهرست سبک و جدای دیگری است و در این شمارش نیست.)
+    const lessonCalls = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => !u.includes("/refs/manifest.json"));
+    expect(lessonCalls).toEqual([`${DEFAULT_LIBRARY_BASE}manifest.json`]);
   });
 
   it("ردیفِ هر درسنامه: مدتِ محتوا، بخش‌ها، فلش‌کارت‌ها، جدول‌ها و سؤال‌های تعاملیِ همان فایل", async () => {
@@ -208,12 +209,13 @@ describe("📖 کتابخانهٔ درسنامه — آنچه از مخزنِ م
     clearLibraryCache();
 
     // شبکه قطع است، ولی کشِ تازه هست → بدونِ درخواستِ شبکه همان فهرست برمی‌گردد
-    const offlineFetch = vi.fn(async () => {
+    const offlineFetch = vi.fn(async (_input: RequestInfo | URL) => {
       throw new TypeError("Failed to fetch");
-    }) as unknown as typeof fetch;
+    });
     vi.stubGlobal("fetch", offlineFetch);
     await openLibrary();
-    expect(offlineFetch).not.toHaveBeenCalled();
+    // هیچ درخواستِ درسنامه‌ای نباید رفته باشد (مراجع جدا بررسی می‌شود)
+    expect(offlineFetch.mock.calls.map((c) => String(c[0])).filter((u) => !u.includes("/refs/manifest.json"))).toEqual([]);
     expect(screen.getByText(/🟡 از کشِ محلی \(آفلاین\)/)).toBeTruthy();
     expect(screen.getAllByText(new RegExp(CARDIO)).length).toBeGreaterThan(0);
   });

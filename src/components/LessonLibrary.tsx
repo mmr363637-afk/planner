@@ -28,6 +28,8 @@ import {
   type LibraryLoad,
 } from "../lib/lessonLibrary";
 import { useStudyTimer } from "./useStudyTimer";
+import { loadRefsManifest, refUrl, type RefsLoad } from "../lib/refsLibrary";
+import { libraryUrl } from "../lib/libraryRepo";
 import LessonTopicLink from "./LessonTopicLink";
 import { lessonAppKeys } from "../lib/lessonLibrary";
 import { pendingTopicIdsOf, resolveTopicForTrack } from "../lib/lessonTopic";
@@ -369,6 +371,7 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
   const [showSettings, setShowSettings] = useState(false);
   const [urlDraft, setUrlDraft] = useState("");
   const [newVersion, setNewVersion] = useState<string | null>(null);
+  const [refs, setRefs] = useState<RefsLoad | null>(null);
 
   const manifest = load?.manifest ?? null;
 
@@ -379,6 +382,8 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
         if (force) clearLibraryCache();
         const result = await loadLibraryManifest({ force });
         setLoad(result);
+        // مراجع دوزبانه از همان مخزن؛ خطایش جدولِ درسنامه‌ها را نمی‌شکند
+        loadRefsManifest({ force }).then(setRefs).catch(() => setRefs(null));
         if (result.manifest && result.source === "network") {
           // نسخهٔ محتوا از خودِ مانیفست خوانده می‌شود (نه از تاریخِ درخواست)
           const versionKey = libraryVersionKey(result.manifest);
@@ -494,9 +499,7 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
                   بستن
                 </Button>
               </div>
-              <p className="text-[9.5px] text-slate-400 leading-relaxed">
-                فقط مانیفستِ فهرست از این آدرس گرفته می‌شود؛ فایلِ هر درسنامه هنگامِ بازکردنِ همان درس.
-              </p>
+              <p className="text-[9.5px] text-slate-400 leading-relaxed">فقط مانیفستِ فهرست از این آدرس گرفته می‌شود؛ فایلِ هر درسنامه هنگامِ بازکردنِ همان درس.</p>
             </div>
           )}
 
@@ -762,10 +765,7 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
               🧪 آزمون‌های فصل‌به‌فصلِ کتابخانه
               <span className="text-[10px] font-normal text-slate-400 mr-1">{toFa(manifest.qbank.total ?? 0)} سؤال</span>
             </SectionTitle>
-            <p className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-2 py-1.5 mt-1 leading-relaxed">
-              ⚠️ این‌ها سؤالِ کتاب‌محورِ مخزنِ محتواست و با «بانک سؤال پره‌انترنی و دستیاری» خودِ اپ (سؤال‌های واقعیِ آزمون‌ها بر
-              اساسِ سال و مبحث) یکی نیست؛ عمداً جدا نگه داشته شده و با آن ادغام نمی‌شود.
-            </p>
+            <p className="text-[10px] text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-2 py-1.5 mt-1 leading-relaxed">⚠️ سؤالِ کتاب‌محورِ مخزن؛ با «بانک سؤال پره‌انترنی و دستیاری» خودِ اپ فرق دارد.</p>
             <div className="grid gap-1.5 mt-1.5 sm:grid-cols-2">
               {manifest.qbank.parts.map((part) => (
                 <Card key={part.part} className="!p-2.5">
@@ -785,6 +785,38 @@ function LessonLibraryInner({ open, onClose }: { open: boolean; onClose: () => v
                       </Button>
                     </a>
                   </div>
+                </Card>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {refs?.manifest && (
+          <section>
+            <SectionTitle
+              action={
+                <a href={libraryUrl("refs/index.html")} target="_blank" rel="noopener noreferrer" className="text-[10px] text-teal-600 dark:text-teal-300">
+                  آرشیو مراجع ↗
+                </a>
+              }
+            >
+              📑 مراجع دوزبانه
+              <span className="text-[10px] font-normal text-slate-400 mr-1">{toFa(refs.manifest.refs.length)} مرجع</span>
+            </SectionTitle>
+            <div className="grid gap-1.5 mt-1.5 sm:grid-cols-2">
+              {refs.manifest.refs.map((ref) => (
+                <Card key={ref.slug} className="!p-2.5">
+                  <div className="text-[11.5px] font-bold text-slate-800 dark:text-slate-100 leading-relaxed">{ref.titleFa}</div>
+                  {ref.titleEn && <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5" dir="ltr">{ref.titleEn}</div>}
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    <Chip color="#0d9488">ترجمه {toFa(ref.coverage)}٪</Chip>
+                    {ref.figures > 0 && <Chip color="#6366f1">{toFa(ref.figures)} تصویر</Chip>}
+                  </div>
+                  <a href={refUrl(ref)} target="_blank" rel="noopener noreferrer" className="block mt-1.5">
+                    <Button size="sm" variant="secondary" className="w-full">
+                      خواندنِ دوزبانه ↗
+                    </Button>
+                  </a>
                 </Card>
               ))}
             </div>

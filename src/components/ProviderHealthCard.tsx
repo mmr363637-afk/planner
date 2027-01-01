@@ -49,10 +49,7 @@ export default function ProviderHealthCard({ onPick }: Props) {
         {busy && <Chip>در حال سنجش…</Chip>}
         {done && <Chip>{toFa(results.filter((result) => result.ok).length)} از {toFa(results.length)} سالم</Chip>}
       </div>
-      <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">
-        یک پیامِ کوچک («Reply with exactly: OK») به هر قالبِ بدونِ کلید می‌فرستد و زمانِ پاسخ را می‌سنجد.
-        هیچ داده‌ای از برنامه نمی‌رود و نتیجه فقط در همین صفحه می‌ماند.
-      </p>
+      <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">یک پیامِ کوچک («Reply with exactly: OK») به هر قالبِ بدونِ کلید می‌فرستد و زمانِ پاسخ را می‌سنجد.</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" disabled={busy} onClick={() => void run()}>
           {busy ? "در حال سنجش…" : "🧪 سنجشِ همه"}

@@ -342,9 +342,7 @@ export default function BankQuestionCard({
       </div>
 
       {reveal && duplicateOptions && (
-        <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">
-          ⚠️ در دادهٔ این سؤال دو گزینه با متنِ یکسان هست؛ هیچ‌کدام حذف نشده‌اند تا سؤال از دست نرود.
-        </p>
+        <p className="mt-2 text-[10px] text-amber-700 dark:text-amber-300">⚠️ در دادهٔ این سؤال دو گزینه با متنِ یکسان هست؛ هیچ‌کدام حذف نشده‌اند تا سؤال از دست نرود.</p>
       )}
 
       {/* ————————— ۴) پاسخِ تشریحی ————————— */}
@@ -478,9 +476,7 @@ export default function BankQuestionCard({
                   📌 افزودنِ {toFa(pickedPoints.length)} نکتهٔ انتخاب‌شده به فلش‌کارت‌ها
                 </Button>
               )}
-              <p className="mt-1.5 text-[9.5px] text-slate-400 dark:text-slate-500 leading-relaxed">
-                کارت‌ها در همان سیستمِ فلش‌کارتِ اپ با مرورِ فاصله‌دار (SM-2) ذخیره می‌شوند و ارجاعِ سؤالِ اصلی را نگه می‌دارند.
-              </p>
+              <p className="mt-1.5 text-[9.5px] text-slate-400 dark:text-slate-500 leading-relaxed">کارت‌ها با مرورِ فاصله‌دار (SM-2) ذخیره می‌شوند.</p>
             </Block>
           )}
         </>

@@ -6,29 +6,46 @@ import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useStore } from "../store";
 import { CramCard } from "../components/CramMode";
 import { useNav } from "../nav";
-import { openGuideVideos, openWhatsNew } from "../lib/appEvents";
-import { Button, Card, Chip, ConfirmDialog, Modal, ProgressBar, RingProgress, SectionTitle, StatTile, Toggle } from "../components/ui";
-import { faVersion } from "../lib/appVersion";
+import { Button, Card, ConfirmDialog, Modal, ProgressBar, RingProgress, SectionTitle, StatTile, Toggle } from "../components/ui";
 import { MonthlyGoalCard } from "../components/MonthlyGoalCard";
 import StudyBuddy from "../components/StudyBuddy";
 import FocusTree from "../components/FocusTree";
 import HabitsCard from "../components/HabitsCard";
 import JournalCard from "../components/JournalCard";
 import NightPlanCard from "../components/NightPlanCard";
-import { StudyGroupCard } from "../components/StudyGroupCard";
 import { ExamCountdownCard, ExamTimeChip, SortableTasks, TaskRow } from "../components/shared";
 import { diffDays, formatGregorian, formatJalaliLong, formatMinutes, toFa, todayKey } from "../lib/jalali";
 import { compareExams, nextExam } from "../lib/exam";
-import { QUOTES, quoteOfTheDay } from "../lib/quotes";
+import { quoteOfTheDay } from "../lib/quotes";
 import { classifyReviews } from "../lib/srs";
 import { completedTopics, computeStreak, dailyGoalProgress, daysBehind, minutesOnDate, plannedMinutesOnDate, totalMinutes, weeklyAdherence } from "../lib/stats";
-import { catchUpSummary } from "../lib/catchUp";
 import { seasonOf } from "../lib/seasons";
 import { levelFromXp, levelTitle, xpStreakMultiplier } from "../lib/gamification";
 import { DEFAULT_HOME_LAYOUT, HOME_CARD_META, moveHomeCard, resolveHomeLayout } from "../lib/homeLayout";
 import { backupFileName, backupStatus, downloadTextFile, hasMeaningfulData } from "../lib/backup";
 import { cn } from "../utils/cn";
 import type { HomeCardId, StudyTask } from "../types";
+
+/** کاشیِ اقدام/محتوا: آیکونِ رنگی + یک خط عنوان، بدون توضیحِ اضافی */
+function FeatureTile({ icon, label, tone, onClick, className }: { icon: string; label: string; tone: string; onClick: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${icon} ${label}`}
+      className={cn(
+        "group flex items-center gap-2.5 rounded-xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-white/[0.03] px-3 py-2.5 text-right transition-colors hover:border-teal-500/60 hover:bg-teal-50/40 dark:hover:bg-teal-500/10 active:scale-[0.99]",
+        className,
+      )}
+    >
+      <span className="ui-icon-tile w-9 h-9 shrink-0 text-lg" style={{ backgroundColor: "color-mix(in srgb, " + tone + " 10%, transparent)", color: tone }} aria-hidden="true">
+        {icon}
+      </span>
+      <span className="sr-only">{icon}</span>
+      <span className="text-xs font-extrabold text-slate-700 dark:text-slate-100 truncate"> {label}</span>
+    </button>
+  );
+}
 
 function topicNameOf(state: { topics: { id: string; name: string }[] }, t: StudyTask): string {
   return state.topics.find((x) => x.id === t.topicId)?.name ?? "مبحث";
@@ -71,33 +88,25 @@ function BackupNudge() {
     }
   };
   return (
-    <Card className="mb-4 border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/20">
-      <div className="text-[13px] font-bold text-amber-800 dark:text-amber-200">
-        🕐 {eff.daysSince == null ? "هنوز هیچ بکاپی نداری!" : `${toFa(eff.daysSince)} روز از آخرین بکاپ گذشته`}
+    <Card className="mb-4 border-amber-200/80 dark:border-amber-800/50 bg-amber-50/80 dark:bg-amber-950/25 flex items-center gap-3">
+      <span className="ui-icon-tile w-10 h-10 shrink-0 text-xl bg-amber-100 dark:bg-amber-500/20">🕐</span>
+      <div className="flex-1 min-w-0 text-[13px] font-bold text-amber-800 dark:text-amber-200">
+        {eff.daysSince == null ? "هنوز هیچ بکاپی نداری!" : `${toFa(eff.daysSince)} روز از آخرین بکاپ گذشته`}
       </div>
-      <p className="text-[11px] text-amber-700/80 dark:text-amber-300/70 mt-1 leading-relaxed">
-        ذخیرهٔ محلی جای بکاپ خارج از دستگاه را نمی‌گیرد. فایل را در دانلودها بررسی کن؛ اپ نمی‌تواند ذخیره‌شدن آن را تأیید کند.
-      </p>
-      <div className="flex gap-2 mt-2.5">
-        <Button size="sm" onClick={takeBackup}>💾 بکاپ بگیر</Button>
-        <Button size="sm" variant="ghost" onClick={() => setSnoozed(true)}>بعداً</Button>
-      </div>
+      <Button size="sm" onClick={takeBackup}>💾 بکاپ بگیر</Button>
+      <Button size="sm" variant="ghost" onClick={() => setSnoozed(true)}>بعداً</Button>
     </Card>
   );
 }
 
 export default function HomePage() {
-  const { state, startSession, logManualSession, replanPlan, toast, reorderTasks, updateSettings } = useStore();
+  const { state, startSession, replanPlan, toast, reorderTasks, updateSettings } = useStore();
   const { go } = useNav();
   const today = todayKey();
   const [replanOpen, setReplanOpen] = useState(false);
   const [quoteOffset, setQuoteOffset] = useState(0);
   const [taskView, setTaskView] = useState<"list" | "matrix">("list");
   const [layoutOpen, setLayoutOpen] = useState(false);
-  const [quickTopicId, setQuickTopicId] = useState<string>(() => {
-    const last = [...state.sessions].reverse().find((s) => s.topicId)?.topicId;
-    return last ?? state.topics[0]?.id ?? "";
-  });
 
   const todayTasks = useMemo(
     () => state.tasks.filter((t) => t.date === today).sort((a, b) => Number(a.status === "done") - Number(b.status === "done") || a.order - b.order),
@@ -116,7 +125,6 @@ export default function HomePage() {
   const reviewsCount = reviews.today.length + reviews.overdue.length;
   const streak = computeStreak(state.sessions, today, state.settings.streakFreezes, state.settings.streakFreezeDates, state.settings.streakFreezeBoughtOn);
   const behind = daysBehind(state.tasks, today);
-  const catchUp = useMemo(() => catchUpSummary(state.tasks, state.plans, today), [state.tasks, state.plans, today]);
   const activePlans = state.plans.filter((p) => !p.archived && p.endDate >= today);
   const level = levelFromXp(state.settings.xp);
   const upcomingExams = useMemo(() => state.exams.filter((e) => e.date >= today).sort(compareExams), [state.exams, today]);
@@ -155,24 +163,21 @@ export default function HomePage() {
   // کارت‌های خانه — ترتیب و دیده‌شدن‌شان از چیدمان شخصی کاربر می‌آید
   const blocks: Record<HomeCardId, ReactNode> = {
     quote: (
-      <Card className="mb-4 overflow-hidden border-teal-200/70 dark:border-teal-800/40 bg-gradient-to-l from-teal-50/90 via-white to-white dark:from-teal-950/40 dark:via-slate-800/80 dark:to-slate-800/80">
+      <Card className="mb-4 overflow-hidden ">
         <div className="flex items-start gap-3">
-          <span className="text-2xl leading-none text-teal-500 dark:text-teal-400 select-none">❝</span>
+          <span className="text-3xl leading-none text-teal-500 dark:text-teal-400 select-none">❝</span>
           <div className="flex-1 min-w-0">
-            <p className="text-[15px] leading-7 font-medium text-slate-700 dark:text-slate-100">{quoteOfTheDay(today, quoteOffset).text}</p>
+            <p className="text-[15px] leading-7 font-semibold text-slate-700 dark:text-slate-100">{quoteOfTheDay(today, quoteOffset).text}</p>
             <div className="mt-2 flex items-center justify-between gap-2">
               <div className="text-xs font-bold text-teal-600 dark:text-teal-300">{quoteOfTheDay(today, quoteOffset).author ?? "انگیزه‌ی امروز"}</div>
-              <div className="flex items-center gap-1.5 text-[10px] text-slate-400">
-                <span className="hidden sm:inline">هر روز یک جمله‌ی تازه · {toFa(QUOTES.length)} جمله آماده داریم</span>
-                <button
-                  type="button"
-                  onClick={() => setQuoteOffset((o) => o + 1)}
-                  className="px-2 py-1 rounded-lg bg-teal-50 dark:bg-teal-900/40 text-teal-700 dark:text-teal-300 font-medium hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors text-[11px]"
-                  title="نمایش جمله‌ی بعدی"
-                >
-                  🔄 بعدی
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setQuoteOffset((o) => o + 1)}
+                className="px-2.5 py-1 rounded-lg bg-white/80 dark:bg-white/10 text-teal-700 dark:text-teal-300 font-bold hover:bg-white transition-colors text-[11px] shadow-sm"
+                title="نمایش جمله‌ی بعدی"
+              >
+                🔄 بعدی
+              </button>
             </div>
           </div>
         </div>
@@ -185,34 +190,23 @@ export default function HomePage() {
       </div>
     ),
     replan: behind > 0 ? (
-      <Card className="mb-4 border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-900/20">
-        <div className="flex items-center gap-3">
-          <span className="text-2xl">⚠️</span>
-          <div className="flex-1">
-            <div className="font-bold text-amber-800 dark:text-amber-200 text-sm">{toFa(behind)} روز از برنامه عقب افتاده‌ای</div>
-            <div className="text-xs text-amber-700/80 dark:text-amber-300/80 mt-0.5 leading-relaxed">
-              {catchUp.feasible ? (
-                <>
-                  {toFa(overdueTasks.length)} مبحث انجام‌نشده ≈ {formatMinutes(catchUp.overdueMinutes)}.
-                  {" "}با <b>{formatMinutes(catchUp.dailyExtra)}</b> اضافه در روز، ظرف {toFa(catchUp.daysLeft)} روز جمع می‌شود.
-                </>
-              ) : (
-                <>{toFa(overdueTasks.length)} مبحث انجام‌نشده ≈ {formatMinutes(catchUp.overdueMinutes)} — با فشرده‌سازی واقع‌بینانه از بازه‌ی فعلی بیشتر است؛ برنامه را مجدد تنظیم کنم؟</>
-              )}
-            </div>
-          </div>
-          <Button size="sm" onClick={() => setReplanOpen(true)}>
-            تنظیم مجدد
-          </Button>
+      <Card className="mb-4 border-amber-200 dark:border-amber-800/50 bg-amber-50/80 dark:bg-amber-900/20 flex items-center gap-3">
+        <span className="ui-icon-tile w-10 h-10 shrink-0 text-xl bg-amber-100 dark:bg-amber-500/20">⚠️</span>
+        <div className="flex-1 min-w-0 font-bold text-amber-800 dark:text-amber-200 text-sm">
+          {toFa(behind)} روز عقب افتاده‌ای · {toFa(overdueTasks.length)} مبحث انجام‌نشده
         </div>
+        <Button size="sm" onClick={() => setReplanOpen(true)}>
+          تنظیم مجدد
+        </Button>
       </Card>
     ) : null,
     progress: (
-      <Card className="mb-4 bg-gradient-to-br from-teal-600 to-teal-700 dark:from-teal-700 dark:to-teal-900 text-white border-0">
-        <div className="flex items-center gap-4">
+      <Card className="mb-4 border-0 bg-teal-600 dark:bg-teal-800 text-white overflow-hidden">
+        
+        <div className="relative flex items-center gap-4">
           <RingProgress value={ringPct} size={96} stroke={9} color="#ffffff">
             <div className="text-center">
-              <div className="text-xl font-extrabold">{toFa(ringPct)}٪</div>
+              <div className="ui-num text-xl font-black">{toFa(ringPct)}٪</div>
             </div>
           </RingProgress>
           <div className="flex-1">
@@ -248,62 +242,19 @@ export default function HomePage() {
     monthlyGoal: <MonthlyGoalCard />,
     quickActions: (
       <div className="grid grid-cols-2 gap-3 mb-2">
-        <Card onClick={() => go("reviews")} className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-violet-100 dark:bg-violet-900/40 flex items-center justify-center text-xl">🔁</div>
-          <div>
-            <div className="font-bold text-slate-800 dark:text-slate-100">{toFa(reviewsCount)} مرور</div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-              برای امروز{reviews.overdue.length > 0 && <span className="text-rose-500"> ({toFa(reviews.overdue.length)} عقب‌افتاده)</span>}
-            </div>
-          </div>
-        </Card>
-        <Card onClick={() => go("study")} className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-teal-100 dark:bg-teal-900/40 flex items-center justify-center text-xl">{state.activeSession ? "⏳" : "▶️"}</div>
-          <div>
-            <div className="font-bold text-slate-800 dark:text-slate-100">{state.activeSession ? "جلسه فعال" : "مطالعه آزاد"}</div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400">{state.activeSession ? "ادامه بده" : "شروع تایمر"}</div>
-          </div>
-        </Card>
+        <FeatureTile
+          icon="🔁"
+          label={`${toFa(reviewsCount)} مرور امروز`}
+          tone="#8b5cf6"
+          onClick={() => go("reviews")}
+        />
+        <FeatureTile
+          icon={state.activeSession ? "⏳" : "▶️"}
+          label={state.activeSession ? "ادامهٔ جلسه" : "مطالعه آزاد"}
+          tone="#0d9488"
+          onClick={() => go("study")}
+        />
       </div>
-    ),
-    // 📚 ورودیِ محتوای آمادهٔ مطالعه — بانکِ سؤال و درسنامه‌های کتابخانه.
-    // عمداً در صفحهٔ اول است تا فیچرهای محتوا زیرِ تب‌ها گم نشوند؛ کاربر می‌تواند
-    // از «چیدمانِ صفحهٔ خانه» خاموشش کند یا جابه‌جایش کند.
-    contentLibrary: (
-      <Card className="mb-4" data-testid="home-content-library">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-50">📚 محتوای آمادهٔ مطالعه</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-              بانکِ سؤالِ پره‌انترنی/دستیاری، درسنامه‌ها و اسکچ‌نوت‌های رفرنس و شبیه‌سازهای بالینی — با ثبتِ زمانِ مطالعه در اپ
-            </p>
-          </div>
-          <Chip color="#6366f1" className="shrink-0 font-bold">تازه در {faVersion()}</Chip>
-        </div>
-        <div className="grid grid-cols-2 gap-2 mt-3">
-          <Button size="sm" onClick={() => go("exams", { open: "exambank" })}>🏥 بانکِ سؤال</Button>
-          <Button size="sm" variant="outline" onClick={() => go("plan", { planSub: "subjects", library: true })}>
-            📖 درسنامه‌ها
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => go("plan", { planSub: "subjects", hub: "sketches" })}>
-            🎨 اسکچ‌نوت‌ها
-          </Button>
-          <Button size="sm" variant="outline" onClick={() => go("plan", { planSub: "subjects", hub: "labs" })}>
-            🧪 آزمایشگاه
-          </Button>
-          {/* 🎬 راهنما برای کاربرِ تازه — پخشِ داخلِ اپ، نه لینکِ بیرونی */}
-          <Button size="sm" variant="outline" className="col-span-2" onClick={() => openGuideVideos()}>
-            🎬 ویدیوهای راهنمای اپ
-          </Button>
-        </div>
-        <button
-          type="button"
-          onClick={() => openWhatsNew()}
-          className="mt-2 text-[11px] text-indigo-600 dark:text-indigo-300 underline underline-offset-4"
-        >
-          ✨ چه چیزهایی در این نسخه تازه شد؟
-        </button>
-      </Card>
     ),
     night: <NightPlanCard />,
     exams: upcomingExams.length > 0 ? (
@@ -372,13 +323,10 @@ export default function HomePage() {
           کارهای امروز
         </SectionTitle>
         {taskView === "list" && todayTasks.length === 0 ? (
-          <Card className="text-center py-8">
-            <div className="text-3xl mb-2">🗓️</div>
-            <div className="font-semibold text-slate-700 dark:text-slate-200 text-sm">برای امروز کاری برنامه‌ریزی نشده</div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 mb-4">
-              {state.subjects.length === 0 ? "ابتدا درس و مبحث اضافه کن، سپس یک برنامه بساز." : "یک برنامه بساز یا از تقویم مبحث اضافه کن."}
-            </p>
-            <div className="flex justify-center gap-2">
+          <Card className="text-center py-7">
+            <div className="ui-icon-tile w-12 h-12 mx-auto mb-2.5 text-2xl bg-teal-50 dark:bg-teal-500/15">🗓️</div>
+            <div className="font-extrabold text-slate-700 dark:text-slate-200 text-sm">برای امروز کاری برنامه‌ریزی نشده</div>
+            <div className="flex justify-center gap-2 mt-4">
               {state.subjects.length === 0 ? (
                 <Button size="sm" onClick={() => go("plan", { planSub: "subjects" })}>
                   افزودن اولین درس
@@ -401,7 +349,7 @@ export default function HomePage() {
           <div>
             <div className="grid grid-cols-2 gap-2">
               {quads.map((q) => (
-                <div key={q.key} className="rounded-2xl border border-slate-200/70 dark:border-slate-700/60 bg-white dark:bg-slate-800/80 p-2.5 min-h-28">
+                <div key={q.key} className="ui-card p-2.5 min-h-28">
                   <div className="flex items-center gap-1.5 mb-1.5">
                     <span className="w-2 h-2 rounded-full" style={{ backgroundColor: q.color }} />
                     <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-tight">{q.icon} {q.label}</span>
@@ -419,9 +367,6 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
-            <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-              فوری یعنی امروز یا عقب‌افتاده؛ مهم را از منوی هر کار با ⭐ علامت بزن. همه‌ی کارهای در انتظار (نه فقط امروز) اینجا دیده می‌شوند.
-            </p>
           </div>
         )}
       </>
@@ -468,84 +413,52 @@ export default function HomePage() {
       <CramCard />
       <BirthdayBanner />
 
-      <Card className="mb-4">
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">⚡ ثبت فوق‌سریع</div>
-          {state.topics.length > 0 && (
-            <select
-              value={quickTopicId}
-              onChange={(e) => setQuickTopicId(e.target.value)}
-              className="max-w-[180px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs"
-            >
-              <option value="">مطالعه عمومی</option>
-              {state.topics.slice(0, 40).map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-        <div className="grid grid-cols-4 gap-2">
-          {[15, 30, 45, 60].map((mins) => (
-            <button
-              key={mins}
-              type="button"
-              onClick={() => {
-                logManualSession(quickTopicId || null, mins);
-                toast(`✅ ${toFa(mins)} دقیقه مطالعه ثبت شد`);
-              }}
-              className="rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:hover:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 py-2 text-xs font-extrabold transition-colors"
-            >
-              +{toFa(mins)} د
-            </button>
-          ))}
-        </div>
-      </Card>
-
-      <StudyGroupCard />
-
-      {season && (
-        <div className={cn("mb-4 rounded-2xl border p-3.5", season.banner)}>
-          <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
-            {season.emoji} {season.greeting}
+      {/* هروی خانه: سلام + تاریخ + سطح، در یک قاب شیشه‌ای اکسنت‌دار */}
+      <div className="ui-hero mb-4 px-5 py-4">
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-700/80 dark:text-teal-300/80 mb-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-teal-500" />
+              <span>{formatJalaliLong(today)}</span>
+              <span className="text-[10px] opacity-70" dir="ltr">· {formatGregorian(today)}</span>
+            </div>
+            <h1 className="text-2xl sm:text-[28px] font-black tracking-tight text-slate-800 dark:text-white leading-tight">
+              {greeting()} 👋
+            </h1>
           </div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mt-1">{season.note}</p>
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="flex items-start justify-between mb-5">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-800 dark:text-slate-50">{greeting()} 👋</h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {formatJalaliLong(today)} <span className="text-[11px] text-slate-400" dir="ltr">· {formatGregorian(today)}</span>
-          </p>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setLayoutOpen(true)}
-              title="شخصی‌سازی خانه"
-              className="w-7 h-7 rounded-full bg-slate-100 dark:bg-slate-700/70 text-slate-500 dark:text-slate-300 text-sm hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-            >
-              ⚙️
-            </button>
-            <span className="text-[11px] px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 font-medium">
-              ⭐ سطح {toFa(level.level)} · {levelTitle(level.level)}
+          <div className="flex flex-col items-end gap-1.5 shrink-0">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setLayoutOpen(true)}
+                title="شخصی‌سازی خانه"
+                className="w-8 h-8 rounded-xl bg-white/80 dark:bg-white/10 text-slate-500 dark:text-slate-200 text-sm shadow-sm hover:bg-white dark:hover:bg-white/20 active:scale-95 transition-all"
+              >
+                ⚙️
+              </button>
+              <span className="text-[11px] px-2.5 py-1 rounded-full bg-white/80 dark:bg-white/10 border border-amber-300/50 text-amber-800 dark:text-amber-200 font-extrabold shadow-sm">
+                ⭐ سطح {toFa(level.level)} · {levelTitle(level.level)}
+              </span>
+            </div>
+            <span className="ui-num text-[10px] font-bold text-slate-500 dark:text-slate-300">
+              {toFa(state.settings.xp)} XP
+              {xpStreakMultiplier(streak) > 1 && (
+                <span className="text-amber-600 dark:text-amber-300" title="ضریب پاداش زنجیره">
+                  {" "}· ⚡ ×{toFa(String(xpStreakMultiplier(streak)).replace(".", "٫"))}
+                </span>
+              )}
             </span>
           </div>
-          <span className="text-[10px] text-slate-400">
-            {toFa(state.settings.xp)} XP
-            {xpStreakMultiplier(streak) > 1 && (
-              <span className="text-amber-600 dark:text-amber-400 font-bold" title="ضریب پاداش زنجیره برای امتیازِ دقیقه‌های مطالعه">
-                {" "}· ⚡ ×{toFa(String(xpStreakMultiplier(streak)).replace(".", "٫"))} زنجیره
-              </span>
-            )}
-          </span>
         </div>
       </div>
+
+
+      {season && (
+        <div className={cn("mb-4 rounded-2xl border px-4 py-3 flex items-center gap-2.5", season.banner)}>
+          <span className="text-xl">{season.emoji}</span>
+          <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{season.greeting}</div>
+        </div>
+      )}
 
       <NextActionCard />
       <PlanningTools />
@@ -563,8 +476,8 @@ export default function HomePage() {
         open={replanOpen}
         onClose={() => setReplanOpen(false)}
         title="تنظیم مجدد برنامه"
-        message={`${toFa(behind)} روز عقب افتاده‌ای. مباحث انجام‌نشده با توجه به روزهای باقی‌مانده تا پایان برنامه دوباره توزیع می‌شوند. کارهای انجام‌شده دست‌نخورده می‌مانند.`}
-        confirmLabel="بله، دوباره برنامه‌ریزی کن"
+        message={`مباحث انجام‌نشده تا پایان برنامه دوباره توزیع می‌شوند.`}
+        confirmLabel="تنظیم مجدد"
         onConfirm={handleReplan}
       />
 
@@ -585,9 +498,7 @@ export default function HomePage() {
           </Button>
         }
       >
-        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
-          کارت‌هایی که نمی‌خواهی خاموش کن و با ↑↓ ترتیبشان را عوض کن تا خانه دقیقاً همان‌طور شود که دوست داری.
-        </p>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">کارت‌ها را خاموش کن یا با ↑↓ جابه‌جا کن.</p>
         <div className="flex flex-col gap-1.5 max-h-[55vh] overflow-y-auto">
           {layout.map((l) => {
             const meta = HOME_CARD_META.find((m) => m.id === l.id)!;

@@ -189,10 +189,7 @@ export default function SupabaseSyncCard() {
           <span className="text-base">☁️</span>
           <div className="text-sm font-bold text-slate-800 dark:text-slate-100">همگام‌سازی ابری (Supabase)</div>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-          برای فعال شدن سینک، آدرس پروژه و anon key تنظیم شود (یک‌بار، از داشبورد Supabase).
-          دیتابیس مال خودته؛ اپ فقط با آن حرف می‌زند.
-        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">برای فعال شدن سینک، آدرس پروژه و anon key تنظیم شود (یک‌بار، از داشبورد Supabase).</p>
         <ConfigEditor
           draft={cfgDraft}
           setDraft={setCfgDraft}
@@ -245,12 +242,12 @@ export default function SupabaseSyncCard() {
         </div>
 
         <p role="status" className="text-xs leading-6 text-slate-600 dark:text-slate-300">{!syncStatus.scope || (sb && identity && syncStatus.scope === syncScope(sb, identity.userId)) ? syncStatus.message : "این حساب هنوز همگام‌سازی نشده است."}</p>
-        <p className="text-xs leading-6 text-slate-500">ذخیره با قفل نسخه انجام می‌شود و در تعارض، هیچ نسخه‌ای خودکار جایگزین نمی‌شود؛ پیش از نوشتنِ هر دستگاه، آخرین نسخه باید دیده شده باشد.</p>
+        <p className="text-xs leading-6 text-slate-500">ذخیره با قفل نسخه انجام می‌شود و در تعارض، هیچ نسخه‌ای خودکار جایگزین نمی‌شود.</p>
         {remotePreview && <div className="rounded-xl border border-amber-300 p-3 text-sm leading-7">
           <h4 className="font-bold">مقایسهٔ دو نسخه</h4>
           <p>این دستگاه: {state.topics.length} مبحث، {state.sessions.length} جلسه، {state.tasks.length} کار، {state.flashcards.length} کارت</p>
           <p>ابر (نسخه {remotePreview.revision}): {remotePreview.state.topics.length} مبحث، {remotePreview.state.sessions.length} جلسه، {remotePreview.state.tasks.length} کار، {remotePreview.state.flashcards.length} کارت</p>
-          <p className="text-xs">تعداد برابر به معنی محتوای یکسان نیست. انتخاب هر نسخه، جایگزینی کامل است؛ نسخهٔ کنارگذاشته‌شده در تاریخچهٔ محلی می‌ماند.</p>
+          <p className="text-xs">تعداد برابر به معنی محتوای یکسان نیست.</p>
           <div className="flex flex-wrap gap-2 mt-2"><Button size="sm" disabled={busy} onClick={()=>resolveRemote(true)}>انتخاب نسخهٔ ابر</Button><Button size="sm" variant="secondary" disabled={busy} onClick={()=>resolveRemote(false)}>نگه‌داشتن نسخهٔ محلی روی ابر</Button><Button size="sm" variant="ghost" onClick={()=>setRemotePreview(null)}>انصراف</Button></div>
         </div>}
         <label className="flex gap-2 text-sm"><input type="checkbox" checked={state.settings.supabase?.autoSync !== false} onChange={e=>updateSettings({supabase:{...state.settings.supabase,autoSync:e.target.checked}})}/>ارسال خودکار تغییرات با کنترل تعارض</label>

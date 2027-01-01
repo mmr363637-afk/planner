@@ -296,9 +296,7 @@ export default function StudyRoomModal({ open, onClose }: Props) {
     <Modal open={open} onClose={onClose} title="🤝 اتاق مطالعه">
       {!rtcAvailable && (
         <Card className="mb-3 border-amber-200 dark:border-amber-800/50 bg-amber-50/60 dark:bg-amber-900/20">
-          <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
-            این مرورگر اتصال مستقیم (WebRTC) را پشتیبانی نمی‌کند؛ روی Chrome/Edge/Firefox جدید امتحان کن.
-          </p>
+          <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">این مرورگر اتصال مستقیم (WebRTC) را پشتیبانی نمی‌کند؛ روی Chrome/Edge/Firefox جدید امتحان کن.</p>
         </Card>
       )}
 
@@ -378,7 +376,7 @@ export default function StudyRoomModal({ open, onClose }: Props) {
                 <li>دیگری «می‌پیوندم» را می‌زند، کد را با 📷 دوربین اسکن می‌کند و کد پاسخ را به میزبان نشان می‌دهد.</li>
                 <li>میزبان کد پاسخ را اسکن می‌کند؛ اتصال مستقیم بین دو دستگاه برقرار می‌شود — هیچ سروری در کار نیست.</li>
               </ol>
-              <p className="text-[10px] text-slate-400">اگر دوربین نبود، همان کد را کپی می‌کنی و با پیامک می‌فرستی. بعد از اتصال، وضعیت تایمر و تشویقها زنده ردوبدل می‌شود.</p>
+              <p className="text-[10px] text-slate-400">اگر دوربین نبود، همان کد را کپی می‌کنی و با پیامک می‌فرستی.</p>
             </div>
           )}
 

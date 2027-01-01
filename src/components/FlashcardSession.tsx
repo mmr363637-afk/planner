@@ -370,10 +370,7 @@ export default function FlashcardSession({
           )}
           <Button variant="ghost" onClick={onExit}>بازگشت</Button>
         </div>
-        <p className="text-[11px] text-slate-400 mt-4 leading-relaxed text-center">
-          کارت‌های بیشتر را از «🃏 کارت‌ها ← بانک منتخب‌ها» می‌توانی تیک بزنی و انتخابی اضافه کنی؛
-          بعد از مرور، در تب «مرور» همان مبحث را «✓ انجام دادم» بزن تا زنجیره‌ی مرور جلو برود.
-        </p>
+        <p className="text-[11px] text-slate-400 mt-4 leading-relaxed text-center">کارت‌های بیشتر را از «🃏 کارت‌ها ← بانک منتخب‌ها» می‌توانی تیک بزنی و انتخابی اضافه کنی.</p>
       </Card>
     );
   }

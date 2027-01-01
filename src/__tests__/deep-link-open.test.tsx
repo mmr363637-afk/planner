@@ -70,7 +70,7 @@ describe("🔗 باز شدنِ مستقیمِ پنجره از آدرس", () => {
     render(<App />);
     const dismiss = screen.queryByRole("button", { name: "بزن بریم! 🚀" });
     if (dismiss) fireEvent.click(dismiss);
-    expect(await screen.findByTestId("home-content-library", undefined, LONG)).toBeTruthy();
+    expect(await screen.findByText("کارهای امروز", undefined, LONG)).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: /شبیه‌ساز آزمون/ })).toBeNull();
   });
 });

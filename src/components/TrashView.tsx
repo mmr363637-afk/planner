@@ -32,9 +32,7 @@ export default function TrashView({ open, onClose }: { open: boolean; onClose: (
           ) : undefined
         }
       >
-        <p className="text-[11px] text-slate-400 leading-relaxed mb-3">
-          حذف‌ها تا ۳۰ روز این‌جا می‌مانند و بعد خودکار پاک می‌شوند. بازگردانی، چیزهای دوباره‌ساخته‌شده را تکراری نمی‌کند.
-        </p>
+        <p className="text-[11px] text-slate-400 leading-relaxed mb-3">حذف‌ها تا ۳۰ روز این‌جا می‌مانند و بعد خودکار پاک می‌شوند.</p>
         {items.length === 0 ? (
           <EmptyState icon="🗑" title="سطل خالی است" description="هر چه حذف کنی، ۳۰ روز این‌جا می‌ماند تا اگر اشتباه شد برگردد." />
         ) : (

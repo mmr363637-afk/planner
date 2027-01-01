@@ -198,9 +198,7 @@ export default function ExamBankSession({ run, onExit, onRestart }: { run: BankR
           </div>
         </Card>
 
-        <p className="mt-3 mb-1.5 text-[10.5px] text-slate-500 dark:text-slate-400 leading-relaxed">
-          مرورِ پاسخ‌ها — گزینه‌ها جدا و رنگ‌بندی‌شده، تحلیلِ هر گزینه زیرِ خودش، و نکته‌های آموزشی با دکمهٔ «افزودن به فلش‌کارت».
-        </p>
+        <p className="mt-3 mb-1.5 text-[10.5px] text-slate-500 dark:text-slate-400 leading-relaxed">مرورِ پاسخ‌ها — گزینه‌ها جدا و رنگ‌بندی‌شده، تحلیلِ هر گزینه زیرِ خودش.</p>
 
         {/* فهرستِ مرور: همان کارتِ سؤالِ حالتِ تمرینی، فقط فشرده‌تر */}
         <div className="mt-1 space-y-2.5">

@@ -154,7 +154,10 @@ export function StudyGroupCard() {
     return (
       <Card className="mb-4">
         <div className="flex items-center justify-between mb-2">
-          <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">🤝 گروه و چالش هفتگی (اختیاری)</div>
+          <div className="flex items-center gap-2 text-sm font-extrabold text-slate-800 dark:text-slate-100">
+            <span className="ui-icon-tile w-8 h-8 text-base bg-indigo-100 dark:bg-indigo-500/20" aria-hidden="true">🤝</span>
+            گروه و چالش هفتگی
+          </div>
           <div className="flex gap-1 text-[11px]">
             <button
               type="button"
@@ -172,9 +175,7 @@ export function StudyGroupCard() {
             </button>
           </div>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-3">
-          فقط نام نمایشی، استریک و مجموع ساعت هفته با هم‌گروهی‌ها به اشتراک گذاشته می‌شود.
-        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mb-3">فقط نام، استریک و ساعت هفته به اشتراک گذاشته می‌شود.</p>
 
         <div className="flex flex-col gap-2">
           <input

@@ -343,9 +343,7 @@ export default function DaySheetPage() {
           }
         >
           <img src={preview.url} alt="کارت تصویری برنامهٔ روز" className="w-full rounded-xl border border-slate-200 dark:border-slate-700" />
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
-            همین تصویر را می‌توانی در گالری ذخیره کنی یا برای دوستت بفرستی. برای PDF هم از دکمهٔ «چاپ / PDF» استفاده کن.
-          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">همین تصویر را می‌توانی در گالری ذخیره کنی یا برای دوستت بفرستی.</p>
         </Modal>
       )}
     </div>
@@ -698,7 +696,7 @@ function ExportCard({ onImage, onShare, onCopy, busy }: { onImage: () => void; o
           <Button variant="outline" onClick={onCopy}>📋 کپی متن</Button>
           <Button variant="outline" onClick={() => window.print()}>🖨️ چاپ / PDF</Button>
         </div>
-        <p className="text-[10px] text-slate-400 mt-2">برای PDF، در پنجرهٔ چاپ «Save as PDF» را انتخاب کن. کارت‌های رنگی هم چاپ می‌شوند.</p>
+        <p className="text-[10px] text-slate-400 mt-2">برای PDF، در پنجرهٔ چاپ «Save as PDF» را انتخاب کن.</p>
       </div>
     </Card>
   );

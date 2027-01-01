@@ -532,10 +532,7 @@ export default function AudioStudio({
         </>
       )}
 
-      <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">
-        صدای گفتار در همهٔ حالت‌ها آفلاین از دستگاه می‌آید (مگر حالت «سرویس آفلاین» که خودت آدرسش را می‌دهی).
-        هنگام پخش، صفحه روشن می‌ماند و کنترل‌های پخش در صفحهٔ قفل گوشی هم دیده می‌شوند.
-      </p>
+      <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">صدای گفتار آفلاین از دستگاه می‌آید.</p>
       <div className="mt-2 flex flex-wrap gap-1">
         <Chip className="!bg-slate-100 !text-slate-600 dark:!bg-slate-700 dark:!text-slate-300">🔈 {settings.engine === "remote" ? "سرویس دلخواه" : "موتور گوشی"}</Chip>
         <Chip className="!bg-slate-100 !text-slate-600 dark:!bg-slate-700 dark:!text-slate-300">⏱️ مکث {toFa(settings.answerPauseSec)} ثانیه</Chip>

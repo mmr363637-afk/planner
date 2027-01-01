@@ -118,10 +118,7 @@ export default function GroupRoomPanel({ onExit }: { onExit: () => void }) {
       <Card className="text-center py-4">
         <div className="text-3xl mb-2">🌐</div>
         <div className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1">اتاق گروهی به سینک ابری وصل است</div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
-          اتاق دونفره (بالا) کاملاً آفلاین و P2P است و همیشه کار می‌کند. برای اتاقِ بیش از دو نفر،
-          پروژه‌ی Supabase باید در «تنظیمات ← داده‌ها ← همگام‌سازی ابری» متصل باشد.
-        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">اتاق دونفره (بالا) کاملاً آفلاین و P2P است و همیشه کار می‌کند.</p>
         <Button variant="ghost" size="sm" onClick={onExit}>برگشت</Button>
       </Card>
     );
@@ -132,10 +129,7 @@ export default function GroupRoomPanel({ onExit }: { onExit: () => void }) {
       {!joined ? (
         <Card>
           <div className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-2">🌐 اتاق گروهی (آزمایشی)</div>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
-            یک کد اتاق بساز و برای هم‌گروهی‌هایت بفرست؛ همه با همان کد وارد می‌شوند. وضعیت تایمر و
-            تشویق‌ها بین اعضا پخش می‌شود — بدون ذخیره‌ی هیچ داده‌ای روی سرور (فقط کانال زنده).
-          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">یک کد اتاق بساز و برای هم‌گروهی‌هایت بفرست؛ همه با همان کد وارد می‌شوند.</p>
           <div className="flex gap-2 mb-2">
             <input className={cn(inputClass, "flex-1")} dir="ltr" placeholder="کد اتاق (مثلاً MED42)" value={code} onChange={(e) => setCode(e.target.value)} />
             <Button size="sm" onClick={() => join(code)}>ورود</Button>
@@ -190,10 +184,7 @@ export default function GroupRoomPanel({ onExit }: { onExit: () => void }) {
               خروج از اتاق
             </Button>
           </div>
-          <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">
-            هیچ داده‌ای روی سرور ذخیره نمی‌شود؛ کانال فقط زنده است و با خروجِ تو پاک می‌شود. عضوِ
-            ساکت بعد از ۹۰ ثانیه از فهرست حذف می‌شود.
-          </p>
+          <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">هیچ داده‌ای روی سرور ذخیره نمی‌شود؛ کانال فقط زنده است و با خروجِ تو پاک می‌شود.</p>
         </div>
       )}
     </div>

@@ -206,15 +206,10 @@ export default function AuthModalHost() {
         <Button type="submit" variant="primary" size="lg" disabled={busy} className="w-full mt-1">
           {busy ? "در حال اتصال به سرور…" : mode === "login" ? "🔐 ورود" : "✨ ساخت حساب"}
         </Button>
-        <p className="text-[11px] leading-relaxed text-slate-400">
-          ⏱ ورود فقط یک‌بار در هر دستگاه لازم است؛ بعد از آن برنامه آفلاین هم باز می‌شود. اگر اتصال طول کشید، اینترنت (یا فیلترشکن) را بررسی کن.
-        </p>
+        <p className="text-[11px] leading-relaxed text-slate-400">⏱ ورود فقط یک‌بار در هر دستگاه لازم است؛ بعد از آن برنامه آفلاین هم باز می‌شود.</p>
       </form>
 
-      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 mt-4">
-        امکانات پایه (برنامه، مطالعه، مرور و فلش‌کارت) بدون ورود آزادند و داده‌های فعلی روی گوشی‌ات دست نمی‌خورند.
-        بعد از ورود، با دکمهٔ «پشتیبان‌گیری» داده‌ها به حسابت وصل می‌شوند.
-      </p>
+      <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400 mt-4">امکانات پایه بدون ورود آزادند؛ داده‌ها روی گوشی‌ات می‌مانند.</p>
     </Modal>
   );
 }

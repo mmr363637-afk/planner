@@ -43,9 +43,7 @@ export default function GoldenHoursCard() {
       <div className="flex justify-between text-[8px] text-slate-400 mt-1" dir="ltr">
         <span>۰</span><span>۶</span><span>۱۲</span><span>۱۸</span><span>۲۴</span>
       </div>
-      <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-        دقایق هر جلسه به ساعت شروع آن نسبت داده می‌شود؛ این نمودار سنجش یادگیری یا تمرکز نیست.
-      </p>
+      <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">دقایق هر جلسه به ساعت شروع آن نسبت داده می‌شود؛ این نمودار سنجش یادگیری یا تمرکز نیست.</p>
     </Card>
   );
 }

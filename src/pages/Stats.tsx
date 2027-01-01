@@ -165,7 +165,7 @@ export default function StatsPage() {
   const focusAvg = avgFocusScore(state.sessions.filter((s) => s.date >= addDays(today, -6)));
   const sounds = topSounds(state.sessions, 4);
 
-  if (!state.sessions.length && !state.testLogs.length && !showEmpty) return <div className="pb-6"><h1 className="text-xl font-bold mb-4">آمار</h1><Card><h2 className="font-bold mb-2">اولین داده، اولین بینش</h2><p className="text-sm leading-7 text-slate-500 mb-4">هنوز مطالعه یا آزمونی ثبت نشده. بعد از اولین جلسه، زمان و پیشرفتت اینجا دیده می‌شود؛ برای تحلیل عادت زمانی و تخمین‌ها به چند جلسه نیاز داریم.</p><Button onClick={()=>go("study")}>شروع اولین جلسه</Button><Button variant="ghost" onClick={()=>setShowEmpty(true)}>دیدن ساختار گزارش‌ها</Button></Card><PlanningTools /></div>;
+  if (!state.sessions.length && !state.testLogs.length && !showEmpty) return <div className="pb-6"><h1 className="text-xl font-bold mb-4">آمار</h1><Card><h2 className="font-bold mb-2">اولین داده، اولین بینش</h2><p className="text-sm leading-7 text-slate-500 mb-4">هنوز مطالعه یا آزمونی ثبت نشده.</p><Button onClick={()=>go("study")}>شروع اولین جلسه</Button><Button variant="ghost" onClick={()=>setShowEmpty(true)}>دیدن ساختار گزارش‌ها</Button></Card><PlanningTools /></div>;
 
   return (
     <div className="pb-6">
@@ -284,9 +284,7 @@ export default function StatsPage() {
                 );
               })}
             </div>
-            <p className="text-[10px] text-slate-400 mt-2.5 leading-relaxed">
-              صداهای تمرکزی که هنگام پایان هر جلسه پخش بوده‌اند، در همان جلسه ثبت می‌شوند.
-            </p>
+            <p className="text-[10px] text-slate-400 mt-2.5 leading-relaxed">صداهای تمرکزی که هنگام پایان هر جلسه پخش بوده‌اند، در همان جلسه ثبت می‌شوند.</p>
           </Card>
         </>
       )}

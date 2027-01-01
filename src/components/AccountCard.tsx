@@ -265,15 +265,9 @@ export default function AccountCard() {
           <span className="text-base" aria-hidden>📱</span>
           <div className="text-sm font-bold text-slate-800 dark:text-slate-100">حساب کاربری با شماره تلفن</div>
         </div>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
-          همهٔ امکانات پایه بدون ورود آزادند. با حساب تلفنی، پشتیبان ابری روی حساب خودت قفل می‌شود،
-          در رتبه‌بندی مطالعه شرکت می‌کنی و کد تخفیف می‌توانی مصرف کنی — بدون ایمیل و کد تأیید.
-        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">همهٔ امکانات پایه بدون ورود آزادند.</p>
         {account.status === "anon" && (
-          <p className="text-[11px] text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-2.5 mt-2 leading-relaxed">
-            الان یک حساب ناشناس ابری داری و سینک قبلی‌ات سر جایش است. با ساخت حساب تلفنی، دادهٔ این دستگاه
-            (محلی و ابری قبلی) پاک نمی‌شود؛ بعد از ثبت‌نام با یک دکمه به حسابت وصلش کن.
-          </p>
+          <p className="text-[11px] text-amber-600 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-2.5 mt-2 leading-relaxed">الان یک حساب ناشناس ابری داری و سینک قبلی‌ات سر جایش است.</p>
         )}
         <Button variant="primary" className="mt-3 w-full" onClick={() => openAuthGate()}>
           🔐 ورود / ثبت‌نام با شماره تلفن

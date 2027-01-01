@@ -70,10 +70,7 @@ export default function RemediationCoach() {
   return (
     <Card className="mb-4 border-amber-200">
       <h3 className="font-bold mb-2">از اشتباه مشترک تا تمرین هدفمند</h3>
-      <p className="text-xs leading-6 text-slate-500 mb-3">
-        بر اساس علت‌هایی که خودت ثبت کرده‌ای؛ تشخیص خودکارِ علت پنهان نیست. پاسخ
-        پیش از تلاش تو پنهان می‌ماند.
-      </p>
+      <p className="text-xs leading-6 text-slate-500 mb-3">بر اساس علت‌هایی که خودت ثبت کرده‌ای؛ تشخیص خودکارِ علت پنهان نیست.</p>
       {repeated.map(([cause, items]) => {
         const attempts = (state.remediationAttempts ?? []).filter(
             (a) => a.cause === cause,
@@ -157,9 +154,7 @@ export default function RemediationCoach() {
               ) : null}
             </div>
           )}
-          <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">
-            توضیحِ مدل زبانی است، نه واقعیتِ مرجع — همیشه با منبع درسیت چک کن. متن فقط به سرویسِ وصل‌شده در تنظیمات رفت.
-          </p>
+          <p className="text-[10px] text-slate-400 mt-3 leading-relaxed">توضیحِ مدل زبانی است، نه واقعیتِ مرجع — همیشه با منبع درسیت چک کن.</p>
           <div className="mt-3">
             <Button variant="ghost" onClick={() => setAiFor(null)}>بستن</Button>
           </div>
@@ -177,10 +172,7 @@ export default function RemediationCoach() {
                 {toFa(correct)} از {toFa(practice.items.length)} پاسخ را درست
                 ارزیابی کردی.
               </p>
-              <p className="text-sm leading-7 my-3">
-                نتیجه ثبت شد و موعد مرور اشتباه‌ها به‌روز شد. برای سنجش انتقال
-                یادگیری، بعداً سؤال تازه‌ای از همین مهارت حل کن.
-              </p>
+              <p className="text-sm leading-7 my-3">نتیجه ثبت شد و موعد مرور اشتباه‌ها به‌روز شد.</p>
               <Button onClick={() => setPractice(null)}>پایان تمرین</Button>
             </>
           ) : current ? (

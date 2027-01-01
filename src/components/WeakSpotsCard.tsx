@@ -19,9 +19,7 @@ export default function WeakSpotsCard() {
           </h3>
         </div>
       </div>
-      <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mb-3 leading-relaxed">
-        این مباحث به دلیل تست‌زنی پایین یا فراموشی مکرر در فلش‌کارت‌ها شناسایی شده‌اند:
-      </p>
+      <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80 mb-3 leading-relaxed">نقاط ضعف بر اساس تست و مرورهای ضعیف شناسایی می‌شوند.</p>
 
       <div className="flex flex-col gap-2">
         {spots.slice(0, 4).map((s) => (

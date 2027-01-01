@@ -104,11 +104,7 @@ export default function FileTransferBox() {
       <div className="text-[12px] font-bold text-slate-700 dark:text-slate-200">
         📦 انتقال دستی با فایل (وقتی سرور در دسترس نیست)
       </div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
-        «دانلود فایل داده‌ها» یک فایل از داده‌های این دستگاه می‌سازد؛ آن فایل را به دستگاه
-        دیگر ببر و آن‌جا «اعمال فایل دانلودشده» را بزن. کاملاً آفلاین و بدون سرور انجام
-        می‌شود. برای برگرداندنِ فایل روی همین دستگاه هم همین مسیر است.
-      </p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">«دانلود فایل داده‌ها» یک فایل از داده‌های این دستگاه می‌سازد.</p>
 
       <div className="grid grid-cols-2 gap-2">
         <Button variant="secondary" size="sm" onClick={handleDownload}>
@@ -144,10 +140,7 @@ export default function FileTransferBox() {
           </p>
           <p>داخل فایل: {countsLine(pending.info.counts)}</p>
           <p>داده‌های فعلی این دستگاه: {countsLine(localCounts)}</p>
-          <p className="text-[11px]">
-            با اعمال، داده‌های فعلی با این فایل جایگزین می‌شوند؛ اول نسخهٔ فعلی در تاریخچه
-            ذخیره می‌شود و قابل برگشت است. تنظیمات اتصال سرور این دستگاه تغییر نمی‌کند.
-          </p>
+          <p className="text-[11px]">با اعمال، داده‌های فعلی با این فایل جایگزین می‌شوند.</p>
           <div className="flex flex-wrap gap-2 mt-2">
             <Button size="sm" disabled={busy} onClick={applyPending}>
               {busy ? "در حال اعمال…" : "✅ اعمال این فایل"}
@@ -160,10 +153,7 @@ export default function FileTransferBox() {
       )}
 
       {msg && <Note msg={msg} />}
-      <p className="text-[10px] text-slate-400 leading-relaxed">
-        بعد از اعمال، فایل از برنامه کنار گذاشته می‌شود؛ نسخهٔ آن در پوشهٔ دانلودهای دستگاه
-        می‌ماند و اگر نمی‌خواهی، دستی پاکش کن.
-      </p>
+      <p className="text-[10px] text-slate-400 leading-relaxed">بعد از اعمال، فایل از برنامه کنار گذاشته می‌شود.</p>
     </div>
   );
 }

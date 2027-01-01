@@ -33,11 +33,7 @@ export function SrsAlgorithmRow() {
           { value: "fsrs", label: "FSRS پیشرفته ✨" },
         ]}
       />
-      <p className="text-[11px] text-slate-400 leading-relaxed mt-2">
-        SM-2 همان الگوریتم معروف و آزموده‌شده است. FSRS نسل جدید است: «پایداری حافظه» را برای هر
-        کارت تخمین می‌زند و فاصله‌ها را شخصی‌سازی می‌کند — برای هزاران کارتِ پزشکی معمولاً مرورِ کمتر
-        با یادآوریِ همان‌قدر. هر دو آفلاین‌اند؛ دکمه‌های ارزیابی عوض نمی‌شوند و تاریخچه‌ات هم حفظ می‌شود.
-      </p>
+      <p className="text-[11px] text-slate-400 leading-relaxed mt-2">SM-2 همان الگوریتم معروف و آزموده‌شده است.</p>
     </div>
   );
 }
@@ -300,9 +296,7 @@ export function AiAssistantCard() {
               {chats.messages > 0 ? `${toFa(chats.messages)} پیام در ${toFa(chats.sections)} بخش` : "خالی"}
             </span>
           </div>
-          <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">
-            فقط روی همین دستگاه می‌مانند (در بکاپ/سینکِ ابری نمی‌روند). حداکثر ۴۰ پیام در هر بخش نگه داشته می‌شود.
-          </p>
+          <p className="text-[10px] leading-5 text-slate-500 dark:text-slate-400">فقط روی همین دستگاه می‌مانند (در بکاپ/سینکِ ابری نمی‌روند).</p>
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
@@ -433,12 +427,7 @@ export function AiAssistantCard() {
             </div>
           )}
         </div>
-        <p className="text-[10px] text-slate-400 leading-relaxed">
-          نکته‌ی فنی: سرویس باید CORS مرورگر را قبول کند (قالب‌های بدونِ کلید و OpenRouter/Groq/Gemini قبول دارند).
-          در گفت‌وگوی سراسری، پیام و چند پیام قبلیِ همان بخش ارسال می‌شود؛ خلاصهٔ محدود فقط با انتخاب
-          خودت و با پیش‌نمایش فرستاده می‌شود. کل دادهٔ اپ، فایل‌ها و اطلاعات حساب خودکار ارسال نمی‌شوند.
-          درخواست آنلاین ممکن است از سهمیهٔ سرویس خودت مصرف کند؛ گفت‌وگوها در بکاپ/سینک ذخیره نمی‌شوند.
-        </p>
+        <p className="text-[10px] text-slate-400 leading-relaxed">سرویس باید CORS مرورگر را قبول کند.</p>
       </div>
     </Card>
   );
@@ -452,11 +441,7 @@ export function UsageReportCard() {
   return (
     <Card className="mb-2">
       <div className="text-sm font-bold text-slate-800 dark:text-slate-100 mb-1">📈 گزارش استفاده‌ی محلی</div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
-        فقط روی همین دستگاه شمرده می‌شود (نه در بکاپ، نه در سینک ابر، نه هیچ سروری) — تا بدانی کدام
-        قابلیت‌ها واقعاً برایت جا افتاده‌اند. اگر اسکرین‌شاتش را برای سازنده بفرستی، به او کمک کرده‌ای
-        بفهمد چه چیزی را نگه دارد و چه چیزی را ساده‌تر کند.
-      </p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">فقط روی همین دستگاه شمرده می‌شود (نه در بکاپ، نه در سینک ابر، نه هیچ سروری).</p>
       {report.length === 0 ? (
         <div className="text-xs text-slate-400 py-2">هنوز داده‌ای نیست — بعد از چند روز استفاده پر می‌شود.</div>
       ) : (

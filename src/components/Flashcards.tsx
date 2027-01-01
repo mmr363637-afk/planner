@@ -552,7 +552,7 @@ function DeckList({
             <h2 className="text-sm font-bold text-slate-700 dark:text-slate-200">⭐ بانک فلش‌کارت‌های منتخب</h2>
             <span className="text-[11px] text-slate-400">{toFa(bank.length)} مبحث</span>
           </div>
-          <p className="text-[11px] text-slate-400 mb-3">درس را باز کن، مبحث را انتخاب کن و از فهرست، هر کارتی را خواستی تیک بزن و اضافه کن — لازم نیست همه را برداری.</p>
+          <p className="text-[11px] text-slate-400 mb-3">درس را باز کن، مبحث را انتخاب کن و از فهرست، هر کارتی را خواستی تیک بزن و اضافه کن.</p>
           <div className="flex flex-col gap-2">
             {bankGroups.map((g) => {
               const open = openSubjects.has(g.name);
@@ -1401,9 +1401,7 @@ function CardEditor({
                 </div>
               </div>
             ) : (
-              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 leading-relaxed">
-                متن کارت در فرم تغییر کرده؛ برای هایلایت/زیرخط/یادداشتِ عبارت، اول «ذخیره» را بزن. نشانه‌گذاری‌های قبلی با ذخیره حفظ می‌شوند.
-              </p>
+              <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5 leading-relaxed">متن کارت در فرم تغییر کرده؛ برای هایلایت/زیرخط/یادداشتِ عبارت، اول «ذخیره» را بزن.</p>
             )}
           </div>
         )}

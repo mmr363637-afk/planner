@@ -28,9 +28,11 @@ export const LIBRARY_CACHE_KEY = "sp_library_manifest_v1";
 export const SKETCHES_CACHE_KEY = "sp_sketches_manifest_v1";
 /** کلیدِ کشِ مانیفستِ آزمایشگاه (v2: پشتیبانی از entry/app و بسته‌های چندفایلی مثل PulmoLab) */
 export const LABS_CACHE_KEY = "sp_labs_manifest_v2";
+/** مانیفست «مراجع دوزبانه» (refs/manifest.json) */
+export const REFS_CACHE_KEY = "sp_refs_manifest_v1";
 const LEGACY_LABS_CACHE_KEY = "sp_labs_manifest_v1";
 /** همهٔ کلیدهای کشِ مانیفست — یک‌جا تا تغییرِ آدرس همه را با هم تازه کند */
-export const LIBRARY_CACHE_KEYS = [LIBRARY_CACHE_KEY, SKETCHES_CACHE_KEY, LABS_CACHE_KEY] as const;
+export const LIBRARY_CACHE_KEYS = [LIBRARY_CACHE_KEY, SKETCHES_CACHE_KEY, LABS_CACHE_KEY, REFS_CACHE_KEY] as const;
 /** عمرِ کش وقتی آنلاین هستیم: ۶ ساعت */
 export const LIBRARY_STALE_MS = 6 * 60 * 60 * 1000;
 /** سقفِ اندازهٔ مانیفستی که حاضریم در localStorage نگه داریم */

@@ -238,7 +238,7 @@ export interface HubLoad<T> {
 export type SketchLoad = HubLoad<SketchManifest>;
 export type LabsLoad = HubLoad<LabsManifest>;
 
-async function loadHubManifest<T>(
+export async function loadHubManifest<T>(
   path: string,
   cacheKey: string,
   normalize: (raw: unknown) => T | null,

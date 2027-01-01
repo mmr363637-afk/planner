@@ -111,10 +111,7 @@ export default function SubjectsPage() {
       </div>
       {state.subjects.length > 0 && (
         <Card className="mb-4">
-          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 mb-3">
-            به درس‌های نمونه محدود نیستی؛ هر درس و مبحثی را خودت اضافه یا ویرایش کن.
-            با به‌روزرسانی نمونه‌ها فقط موارد جدید اضافه می‌شوند، نه نسخهٔ تکراری درس‌های قبلی.
-          </p>
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400 mb-3">به درس‌های نمونه محدود نیستی؛ هر درس و مبحثی را خودت اضافه یا ویرایش کن.</p>
           <Button variant="secondary" size="sm" onClick={loadSampleData}>📚 افزودن / به‌روزرسانی نمونه‌های پزشکی</Button>
         </Card>
       )}

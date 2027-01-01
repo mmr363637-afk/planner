@@ -218,10 +218,7 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
 
         {loading && <p className="text-[11px] text-slate-500 animate-pulse">فهرستِ کتابخانه را می‌آورم…</p>}
         {!loading && !manifest && (
-          <p role="status" className="text-[11px] leading-6 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 p-2.5">
-            فهرستِ کتابخانه در دسترس نیست (آفلاین؟). جست‌وجوی عمیق در متن به این فهرست نیاز دارد؛
-            خودِ کتابخانه و درسنامه‌های کش‌شده همچنان کار می‌کنند.
-          </p>
+          <p role="status" className="text-[11px] leading-6 rounded-xl bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200 p-2.5">فهرستِ کتابخانه در دسترس نیست (آفلاین؟).</p>
         )}
 
         {query.trim() && manifest && (
@@ -233,9 +230,7 @@ export default function ContentSearch({ open, onClose, initialQuery = "" }: Prop
               {load?.source === "cache" && <span className="text-[10px] text-slate-400">از کشِ مانیفست</span>}
             </div>
             {quick.length === 0 ? (
-              <p className="text-[11px] text-slate-500">
-                عنوانِ نزدیکی پیدا نشد؛ لایهٔ عمیق می‌تواند متنِ همهٔ درسنامه‌ها را دسته‌به‌دسته بگردد.
-              </p>
+              <p className="text-[11px] text-slate-500">عنوانِ نزدیکی پیدا نشد؛ لایهٔ عمیق می‌تواند متنِ همهٔ درسنامه‌ها را دسته‌به‌دسته بگردد.</p>
             ) : (
               <ul className="space-y-1.5">
                 {quick.map((hit) => (

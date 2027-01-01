@@ -125,11 +125,7 @@ export default function SourceNotebook({ onClose }: { onClose: () => void }) {
       }}
       title="جزوهٔ متصل به منبع"
     >
-      <p className="text-sm leading-7 text-slate-600 dark:text-slate-300 mb-4">
-        از متن، PDF یا تصویر، کارتِ قابل‌ردیابی بساز. پاسخ‌ها عیناً از متن
-        استخراج می‌شوند؛ این ابزار پاسخ تازه تولید نمی‌کند و درستی علمی منبع را
-        تضمین نمی‌کند.
-      </p>
+      <p className="text-sm leading-7 text-slate-600 dark:text-slate-300 mb-4">از متن، PDF یا تصویر، کارتِ قابل‌ردیابی بساز.</p>
       {progress ? (
         <Card>
           <p role="status" className="text-sm">
@@ -164,13 +160,7 @@ export default function SourceNotebook({ onClose }: { onClose: () => void }) {
               }}
             />
           </label>
-          <p className="text-xs leading-6 text-slate-500 mb-3">
-            PDF متنی تا ۱۰۰ صفحه روی دستگاه خوانده می‌شود. برای PDF اسکن‌شده،
-            تصویر صفحه را وارد کن. OCR فارسی/انگلیسی در مرورگر اجرا می‌شود؛ بار
-            اول موتور و زبان از همین سایت دریافت می‌شوند و اینترنت لازم است.
-            وابسته به CDN نیست؛ تصویر به سرویس تشخیص متن ارسال نمی‌شود. ترتیب
-            متن فارسی و OCR را حتماً بازبینی کن.
-          </p>
+          <p className="text-xs leading-6 text-slate-500 mb-3">PDF متنی تا ۱۰۰ صفحه روی دستگاه خوانده می‌شود.</p>
           <label className="block text-sm mb-2">
             عنوان منبع
             <input
@@ -215,11 +205,7 @@ export default function SourceNotebook({ onClose }: { onClose: () => void }) {
               onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             />
           </label>
-          <p className="text-xs leading-6 my-3">
-            شمارهٔ صفحه حفظ می‌شود. فقط متن ذخیره می‌شود، نه فایل اصلی. اصلاح
-            متن OCR باید در این مرحله انجام شود؛ کارت‌ها به همین نسخه متصل
-            خواهند شد.
-          </p>
+          <p className="text-xs leading-6 my-3">شمارهٔ صفحه حفظ می‌شود.</p>
           {draft.pages.map((p, i) => (
             <details key={p.number} open={draft.pages.length === 1}>
               <summary className="text-sm py-2 cursor-pointer">
@@ -396,10 +382,7 @@ export default function SourceNotebook({ onClose }: { onClose: () => void }) {
           {!!cards.length && (
             <>
               <h3 className="font-bold mb-2">بازبینی و تأیید کارت‌ها</h3>
-              <p className="text-xs leading-6 text-slate-500 mb-3">
-                سؤال قابل ویرایش است. پاسخ و نقل‌قول را با متن بررسی کن؛ فقط
-                کارت‌هایی که تیک بزنی وارد مرور می‌شوند.
-              </p>
+              <p className="text-xs leading-6 text-slate-500 mb-3">سؤال قابل ویرایش است.</p>
               <label className="text-sm">
                 اتصال به مبحث (اختیاری)
                 <select

@@ -94,15 +94,15 @@ export default function MoreMenu({
         aria-label={title}
         data-planner-dialog
         tabIndex={-1}
-        className="relative w-full sm:max-w-lg max-h-[88vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up"
+        className="ui-modal-panel relative w-full sm:max-w-lg max-h-[88vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl animate-slide-up"
       >
-        <div className="shrink-0 px-5 pt-4 pb-2 flex items-center justify-between">
+        <div className="shrink-0 px-5 pt-5 pb-2 flex items-center justify-between">
           <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">☰ {title}</h3>
           <button
             type="button"
             onClick={onClose}
             title="بستن"
-            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60"
+            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition-all"
           >
             ✕
           </button>
@@ -123,12 +123,12 @@ export default function MoreMenu({
                       item.onClick();
                     }}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700/70 bg-white dark:bg-slate-800/70 px-3 py-2.5 text-right hover:border-teal-400 dark:hover:border-teal-600 transition-colors",
+                      "flex items-center gap-2.5 rounded-2xl border border-slate-200/70 dark:border-white/10 bg-white/90 dark:bg-white/[0.04] px-3 py-2.5 text-right hover:-translate-y-0.5 hover:border-teal-400/60 dark:hover:border-teal-400/40 hover:shadow-[0_12px_24px_-16px_rgba(15,23,42,0.4)] transition-all active:scale-[0.99]",
                       item.desktopOnly && "hidden sm:flex",
                       item.active && "border-teal-400 dark:border-teal-600 bg-teal-50 dark:bg-teal-900/30",
                     )}
                   >
-                    <span className="w-8 h-8 shrink-0 rounded-xl bg-slate-100 dark:bg-slate-700/70 flex items-center justify-center text-base">{item.icon}</span>
+                    <span className="ui-icon-tile w-9 h-9 shrink-0 text-base bg-slate-100 dark:bg-white/10">{item.icon}</span>
                     <span className="flex-1 min-w-0">
                       <span className="block text-[12.5px] font-bold text-slate-800 dark:text-slate-100 truncate">{item.label}</span>
                       {item.hint && <span className="block text-[10px] text-slate-400 truncate">{item.hint}</span>}

@@ -74,10 +74,7 @@ export default function StorageHealth() {
               : "بکاپ Google Drive هنوز تأیید نشده است."}
         </dd>
       </dl>
-      <p className="text-xs text-slate-500 leading-6 my-3">
-        تاریخچه محلی: حداکثر ۸ نسخه، با بودجهٔ حدود ۱۶ مگابایت. با پاک‌شدن دادهٔ
-        سایت، تاریخچه هم پاک می‌شود؛ جای بکاپ خارج از دستگاه نیست.
-      </p>
+      <p className="text-xs text-slate-500 leading-6 my-3">تاریخچه محلی: حداکثر ۸ نسخه، با بودجهٔ حدود ۱۶ مگابایت.</p>
       <Button
         size="sm"
         disabled={busy}
