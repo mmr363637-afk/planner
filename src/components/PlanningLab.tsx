@@ -135,11 +135,7 @@ export default function PlanningLab({
       </div>
       {mode === "pace" ? (
         <>
-          <p className="text-sm leading-7 text-slate-600 dark:text-slate-300 mb-4">
-            برای هر درس، حداقل سه کارِ یادگیریِ تمام‌شده در ۹۰ روز اخیر مقایسه
-            می‌شوند. میانهٔ زمان واقعی به تخمین اولیه، مبنای پیشنهاد است؛ جلسهٔ
-            ناقص یا زمان مرور با یادگیری مقایسه نمی‌شود.
-          </p>
+          <p className="text-sm leading-7 text-slate-600 dark:text-slate-300 mb-4">برای هر درس، حداقل سه کارِ یادگیریِ تمام‌شده در ۹۰ روز اخیر مقایسه می‌شوند.</p>
           {!estimates.length && (
             <Card>
               هنوز شواهد کافی یا اختلاف معناداری نداریم. مطالعه را با کارهای
@@ -169,10 +165,7 @@ export default function PlanningLab({
                     ))}
                   </ul>
                 </details>
-                <p className="text-xs text-slate-500 my-3">
-                  فقط تخمین مباحث برای ساخت برنامه‌های بعدی تغییر می‌کند؛
-                  برنامهٔ فعلی و زمان ثبت‌شده دست‌نخورده می‌مانند.
-                </p>
+                <p className="text-xs text-slate-500 my-3">فقط تخمین مباحث برای ساخت برنامه‌های بعدی تغییر می‌کند.</p>
                 <Button
                   disabled={accepted || busy}
                   onClick={async () => {
@@ -389,10 +382,7 @@ export default function PlanningLab({
           در حال ذخیرهٔ نسخهٔ ایمنی…
         </p>
       )}
-      <p className="text-xs text-slate-500 mt-5">
-        قبل از اعمال، نسخهٔ قبلی در «تنظیمات ← وضعیت ذخیره و تاریخچه» نگه داشته
-        می‌شود.
-      </p>
+      <p className="text-xs text-slate-500 mt-5">نسخهٔ قبلی در «وضعیت ذخیره و تاریخچه» می‌ماند.</p>
     </Modal>
   );
 }

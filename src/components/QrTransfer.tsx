@@ -28,10 +28,7 @@ export default function QrTransfer() {
   const [mode, setMode] = useState<Mode>("send");
   return (
     <div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
-        داده‌ها مستقیم از صفحه‌ی یک دستگاه به دستگاه دیگر منتقل می‌شوند — بدون سرور و بدون اینترنت.
-        دستگاه اول کدها را نشان می‌دهد و دستگاه دوم با دوربین اسکن می‌کند (یا متن را دستی می‌چسباند).
-      </p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">داده‌ها مستقیم از صفحه‌ی یک دستگاه به دستگاه دیگر منتقل می‌شوند — بدون سرور و بدون اینترنت.</p>
       <Segmented value={mode} onChange={setMode} options={[{ value: "send", label: "📱 نشان دادن کد" }, { value: "receive", label: "📷 اسکن کد" }]} />
       <div className="mt-4">{mode === "send" ? <SendPanel /> : <ReceivePanel />}</div>
     </div>

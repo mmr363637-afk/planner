@@ -41,9 +41,7 @@ export default function InsightsCard() {
           </Card>
         ))}
       </div>
-      <p className="text-[10px] text-slate-400 mt-2 px-1">
-        همه‌ی بینش‌ها روی همین دستگاه و از داده‌ی خودت حساب می‌شوند — با عدد و دلیل، نه حدس.
-      </p>
+      <p className="text-[10px] text-slate-400 mt-2 px-1">همه‌ی بینش‌ها روی همین دستگاه و از داده‌ی خودت حساب می‌شوند — با عدد و دلیل، نه حدس.</p>
     </div>
   );
 }

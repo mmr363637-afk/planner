@@ -257,7 +257,7 @@ export default function SmartPlanWizard({ onClose }: { onClose: () => void }) {
 
       {step === 2 && (
         <div className="flex flex-col gap-4">
-          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">چند سؤال کوتاه کمک می‌کند برنامه با ریتم یادگیری خودت هماهنگ شود؛ پاسخ‌ها در ساخت و تنظیم مجدد برنامه استفاده می‌شوند.</p>
+          <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">چند سؤال کوتاه کمک می‌کند برنامه با ریتم یادگیری خودت هماهنگ شود.</p>
 
           <Field label="معمولاً چند دقیقه می‌توانی پیوسته روی یک مبحث تمرکز کنی؟" hint="این عدد سقف هر نوبت می‌شود؛ تسک‌های کوتاه‌تر هم ممکن‌اند.">
             <div className="grid grid-cols-4 gap-1.5">

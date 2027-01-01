@@ -198,7 +198,7 @@ function StartView() {
       {state.topics.length === 0 ? (
         <Card>
           <p className="text-sm text-slate-600 dark:text-slate-300">هنوز مبحثی نداری؛ برای ثبت زمان نیازی به ساختن درس نیست.</p>
-          <p className="text-xs text-slate-400 mt-2">اگر خواستی مطالعه‌ات را دسته‌بندی کنی، از «افزودن درس» درس و مبحث دلخواهت را بساز.</p>
+          <p className="text-xs text-slate-400 mt-2">دسته‌بندی مطالعه از «افزودن درس»؛</p>
         </Card>
       ) : (
         <>
@@ -257,9 +257,7 @@ function StartView() {
             🤝 اتاق مطالعه‌ی دونفره
           </button>
         </div>
-        <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">
-          🌙 حالت تمرکز عمیق و 📝 یادداشت/برچسب مبحث، بعد از زدنِ «شروع مطالعه» در همین صفحه ظاهر می‌شوند.
-        </p>
+        <p className="text-[11px] text-slate-400 mt-2 leading-relaxed">🌙 حالت تمرکز عمیق و 📝 یادداشت/برچسب مبحث، بعد از زدنِ «شروع مطالعه» در همین صفحه ظاهر می‌شوند.</p>
       </Card>
       <Modal open={readerOpen} onClose={() => setReaderOpen(false)} title="🔊 متن‌خوان هوشمند">
         <Suspense fallback={<div className="animate-pulse h-24 rounded-xl bg-slate-200/70 dark:bg-slate-700/60" />}>

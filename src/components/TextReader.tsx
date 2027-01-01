@@ -311,9 +311,7 @@ export default function TextReader({ initialText, onClose }: TextReaderProps) {
         </div>
       )}
 
-      <p className="text-[11px] text-slate-400 leading-relaxed">
-        بدون اینترنت و کاملاً آفلاین — از موتور گفتار خود مرورگر استفاده می‌کند. هنگام خواندن، روی هر جمله بزن تا از همان‌جا ادامه دهد.
-      </p>
+      <p className="text-[11px] text-slate-400 leading-relaxed">بدون اینترنت و کاملاً آفلاین — از موتور گفتار خود مرورگر استفاده می‌کند.</p>
 
       {onClose && (
         <Button variant="ghost" onClick={onClose} className="w-full">

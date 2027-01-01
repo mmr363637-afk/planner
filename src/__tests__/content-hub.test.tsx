@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ContentHub from "../components/ContentHub";
 import { StoreProvider, useStore, type StoreApi } from "../store";
-import { STORAGE_KEY } from "../lib/persist";
 import { DEFAULT_LIBRARY_BASE } from "../lib/lessonLibrary";
 import { SKETCHES_CACHE_KEY, LABS_CACHE_KEY, clearHubCaches } from "../lib/contentHub";
 
@@ -67,13 +66,6 @@ let store: StoreApi | null = null;
 function Probe() {
   store = useStore();
   return null;
-}
-
-function seedState(extra: Record<string, unknown> = {}) {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({ subjects: [], topics: [], flashcards: [], settings: { onboarded: true }, ...extra }),
-  );
 }
 
 beforeEach(() => {
@@ -247,18 +239,5 @@ describe("🧪 تبِ آزمایشگاه — شبیه‌ساز قلب", () => {
     const iframe = frame.querySelector("iframe");
     expect(iframe?.getAttribute("src")).toBe(`${DEFAULT_LIBRARY_BASE}labs/pulmolab/index.html`);
     await waitFor(() => expect(store?.state.lessonProgress?.["lab:pulmolab"]?.visits).toBe(1));
-  });
-});
-
-describe("اتصال به خانه و منو", () => {
-  it("دکمهٔ «🎨 اسکچ‌نوت‌ها» در کارتِ محتوای صفحهٔ اول، همین پنجره را باز می‌کند", async () => {
-    seedState();
-    const { default: App } = await import("../App");
-    render(<App />);
-    const dismiss = screen.queryByRole("button", { name: "بزن بریم! 🚀" });
-    if (dismiss) fireEvent.click(dismiss);
-    const sketches = await screen.findByRole("button", { name: "🎨 اسکچ‌نوت‌ها" }, { timeout: 25_000 });
-    fireEvent.click(sketches);
-    expect(await screen.findByRole("dialog", { name: /اسکچ‌نوت و آزمایشگاهِ تعاملی/ }, { timeout: 25_000 })).toBeTruthy();
   });
 });

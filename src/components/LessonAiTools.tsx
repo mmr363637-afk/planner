@@ -490,9 +490,7 @@ export default function LessonAiTools({ lesson, topicId, topicName, subjectName,
                     <Button size="sm" variant="outline" onClick={downloadScript}>📄 ذخیرهٔ متن</Button>
                     <Button size="sm" variant="ghost" disabled={busy} onClick={generatePodcast}>نوشتنِ دوباره</Button>
                   </div>
-                  <p className="text-[10px] text-slate-500">
-                    متن‌خوان از موتور گفتارِ خودِ دستگاه استفاده می‌کند: آفلاین، بدونِ سرور و بدونِ مصرفِ سهمیه.
-                  </p>
+                  <p className="text-[10px] text-slate-500">متن‌خوان از موتور گفتارِ خودِ دستگاه استفاده می‌کند: آفلاین، بدونِ سرور و بدونِ مصرفِ سهمیه.</p>
                 </>
               )}
             </div>

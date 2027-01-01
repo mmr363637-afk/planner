@@ -51,9 +51,7 @@ export default function GuideVideos({ open, onClose }: { open: boolean; onClose:
               <div className="text-[12px] font-bold text-slate-800 dark:text-slate-100">
                 {toFa(GUIDE_VIDEOS.length)} قسمت · {formatVideoTime(totals.seconds)} دقیقه
               </div>
-              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">
-                ویدیوها داخلِ خودِ اپ هستند؛ با اینترنت پخش می‌شوند و بعد از یک‌بار دیدن همان قسمت، حتی آفلاین هم باز می‌شوند.
-              </p>
+              <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">ویدیوها داخلِ خودِ اپ هستند؛ با اینترنت پخش می‌شوند و بعد از یک‌بار دیدن همان قسمت.</p>
             </div>
             <Chip className="shrink-0 !bg-teal-100 !text-teal-700 dark:!bg-teal-900/40 dark:!text-teal-300">
               ✅ {toFa(watched)} دیده‌شده

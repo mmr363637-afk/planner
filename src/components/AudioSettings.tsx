@@ -194,10 +194,7 @@ export default function AudioSettings() {
           بازگرداندن به پیش‌فرض
         </Button>
       </div>
-      <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-        برای مرور صوتیِ کارت‌ها به «کارت‌ها ← 🎧 مرور صوتی» یا «مرور ← 🎧 استودیوی صوتی» برو.
-        در آن‌جا محدوده، حالت (پرسش‌وپاسخ/پادکست/سریع)، تایمر خواب و صف پخش هم هست.
-      </p>
+      <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">برای مرور صوتیِ کارت‌ها به «کارت‌ها ← 🎧 مرور صوتی» یا «مرور ← 🎧 استودیوی صوتی» برو.</p>
     </Card>
   );
 }

@@ -49,10 +49,7 @@ export function ExamDayCompanion() {
             <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100 mb-1">
               امروز روزِ «{exam.title}» است {exam.time ? `· ساعت ${toFa(exam.time)}` : ""}
             </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">
-              صبح: نفس عمیق، چک‌لیست، و اگر کپسول زمانی داری همین حالا بازش کن. تو برای این روز
-              برنامه ریخته‌ای — فقط اجرا کن.
-            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-3">صبح: نفس عمیق، چک‌لیست، و اگر کپسول زمانی داری همین حالا بازش کن.</p>
 
             {openableCapsules.length > 0 && (
               <div className="mb-3 rounded-xl bg-violet-50 dark:bg-violet-950/30 border border-violet-100 dark:border-violet-900/40 p-2.5">

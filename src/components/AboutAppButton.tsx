@@ -38,10 +38,7 @@ export default function AboutAppButton() {
               </p>
             </div>
           </div>
-          <p>
-            برای برنامه‌ریزی درس‌ها، ثبت مطالعه و مرور فاصله‌دار؛ با ابزارهایی
-            برای انتخاب قدم بعدی و تنظیم برنامه با وقت واقعی.
-          </p>
+          <p>برای برنامه‌ریزی درس‌ها، ثبت مطالعه و مرور فاصله‌دار.</p>
           <div className="rounded-2xl bg-teal-50 dark:bg-teal-950/40 p-4">
             <p className="text-xs text-teal-700 dark:text-teal-300">
               سازندهٔ اپ
@@ -59,11 +56,7 @@ export default function AboutAppButton() {
               ارتباط در تلگرام <span dir="ltr">@Mahdimr3</span>
             </a>
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            داده‌ها روی دستگاه ذخیره می‌شوند. در صورت فعال‌کردن همگام‌سازی،
-            نسخه‌ای به سرویس ابری انتخابی ارسال می‌شود. برای محافظت از اطلاعات،
-            فایل پشتیبان جداگانه نگه دار.
-          </p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">داده‌ها روی دستگاه ذخیره می‌شوند.</p>
           <Button
             variant="secondary"
             className="w-full"

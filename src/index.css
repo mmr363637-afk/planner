@@ -1008,3 +1008,117 @@ html.dark .brand-gradient {
   .animate-rise { animation: none; }
   html { scroll-behavior: auto; }
 }
+
+@layer components {
+/* ═══ سطوح و عمق: خطوط تیز، فاصلهٔ درست، بدون تزئینات اضافی ═══════════
+   تمام رنگ‌ها از --acc-* می‌آیند تا با رنگ انتخابی کاربر و تم‌های فصلی
+   هماهنگ بمانند. سایه فقط برای جداسازی لایه‌ها، نه برای «جلوه». */
+:root {
+  --ui-surface: #ffffff;
+  --ui-border: #e2e8f0;
+  --ui-hairline: #f1f5f9;
+  --ui-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+  --ui-shadow-hover: 0 6px 20px -10px rgb(15 23 42 / 0.14);
+}
+html.dark {
+  --ui-surface: #151e2b;
+  --ui-border: rgb(255 255 255 / 0.1);
+  --ui-hairline: rgb(255 255 255 / 0.06);
+  --ui-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+  --ui-shadow-hover: 0 10px 24px -12px rgb(0 0 0 / 0.5);
+}
+
+.ui-card {
+  position: relative;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow);
+  border-radius: 0.875rem;
+}
+.ui-card-interactive {
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+.ui-card-interactive:hover {
+  border-color: color-mix(in srgb, var(--acc-500) 45%, var(--ui-border));
+  box-shadow: var(--ui-shadow-hover);
+  transform: translateY(-1px);
+}
+.ui-card-interactive:active { transform: none; }
+
+/* دکمه: رنگ یکدست، حاشیهٔ مشخص، واکنش لمسی کوتاه */
+.ui-btn {
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.12s ease;
+}
+.ui-btn:not(:disabled):active { transform: scale(0.985); }
+.ui-btn-primary {
+  background: var(--acc-600);
+  color: #fff;
+}
+.ui-btn-primary:not(:disabled):hover { background: var(--acc-700); }
+.ui-btn-secondary {
+  background: var(--acc-50);
+  color: var(--acc-700);
+  border: 1px solid color-mix(in srgb, var(--acc-500) 20%, transparent);
+}
+.dark .ui-btn-secondary {
+  background: color-mix(in srgb, var(--acc-500) 14%, transparent);
+  color: var(--acc-300);
+}
+.ui-btn-secondary:not(:disabled):hover {
+  background: var(--acc-100);
+}
+.dark .ui-btn-secondary:not(:disabled):hover { background: color-mix(in srgb, var(--acc-500) 22%, transparent); }
+.ui-btn-outline {
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  color: inherit;
+}
+.ui-btn-outline:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--acc-500) 45%, var(--ui-border));
+  background: var(--acc-50);
+}
+.dark .ui-btn-outline:not(:disabled):hover { background: color-mix(in srgb, var(--acc-500) 10%, transparent); }
+
+/* کاشی آیکون: سطح صاف، بدون سایهٔ داخلی */
+.ui-icon-tile {
+  display: grid;
+  place-items: center;
+  border-radius: 0.625rem;
+}
+
+/* سربرگ خانه: یک سطح آرام با یک نوار رنگ اکسنت در بالا */
+.ui-hero {
+  position: relative;
+  border-radius: 0.875rem;
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-border);
+  box-shadow: var(--ui-shadow);
+}
+.ui-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--acc-500);
+}
+
+.ui-progress-fill {
+  background-image: none;
+  box-shadow: none;
+}
+
+.ui-modal-panel {
+  border: 1px solid var(--ui-border);
+  box-shadow: 0 24px 64px -20px rgb(2 6 23 / 0.35);
+}
+.ui-modal-panel::before { display: none; }
+
+.ui-num { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-card-interactive, .ui-btn { transition: none; }
+  .ui-card-interactive:hover, .ui-card-interactive:active, .ui-btn:not(:disabled):active { transform: none; }
+}
+}

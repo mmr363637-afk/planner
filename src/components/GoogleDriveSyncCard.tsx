@@ -119,7 +119,7 @@ export default function GoogleDriveSyncCard() {
 
   return (
     <Card className="mb-2">
-      <p className="text-xs leading-6 text-slate-500 mb-3">بکاپ نسخه‌دار: هر ارسال، فایل جدید می‌سازد و نسخهٔ قبلی را بازنویسی نمی‌کند. این سرویس ادغام هم‌زمان نیست. نسخه‌ها خودکار حذف نمی‌شوند و از سهمیهٔ درایو استفاده می‌کنند.</p>
+      <p className="text-xs leading-6 text-slate-500 mb-3">بکاپ نسخه‌دار: هر ارسال، فایل جدید می‌سازد و نسخهٔ قبلی را بازنویسی نمی‌کند.</p>
       {auth?.accessToken && <div className="mb-3"><Button size="sm" variant="secondary" disabled={loading} onClick={async()=>{setLoading(true);try{setVersions(await listDriveBackups(auth.accessToken!));}catch(e){setMsg({text:toFaGoogleDriveError(e),error:true});}finally{setLoading(false);}}}>دیدن ۳۰ نسخهٔ اخیر درایو</Button>{versions.length>0 && <label className="text-sm block mt-2">نسخهٔ بازیابی<select aria-label="نسخهٔ درایو" className="w-full p-2 border rounded-xl bg-transparent mt-1" value={selectedVersion} onChange={e=>setSelectedVersion(e.target.value)}><option value="">آخرین نسخه</option>{versions.map(v=><option key={v.id} value={v.id}>{new Date(v.modifiedTime).toLocaleString('fa-IR')} · {v.name.slice(0,22)}</option>)}</select></label>}</div>}
 
       <div className="flex items-center gap-2">
@@ -173,9 +173,7 @@ export default function GoogleDriveSyncCard() {
         )}
 
         {!isConnected && (
-          <p className="text-[10px] text-slate-400 leading-relaxed">
-            💡 در اولین اتصال، گوگل هشدار «تأییدنشده» نشان می‌دهد — طبیعی است چون اپ هنوز اعتبارسنجی گوگل را پاس نکرده: Advanced ← Go to … (unsafe) ← Continue. داده‌ی درایوت جز در پوشه‌ی مخفیِ همین اپ دیده نمی‌شود.
-          </p>
+          <p className="text-[10px] text-slate-400 leading-relaxed">💡 در اولین اتصال، گوگل هشدار «تأییدنشده» نشان می‌دهد.</p>
         )}
 
         <div className="flex justify-between items-center">

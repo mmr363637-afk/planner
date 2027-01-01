@@ -9,8 +9,8 @@ export function Card({ children, className, onClick, "data-testid": testId }: { 
       onClick={onClick}
       {...(testId ? { "data-testid": testId } : {})}
       className={cn(
-        "rounded-2xl bg-white dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/60 shadow-sm p-4",
-        onClick && "cursor-pointer active:scale-[0.99] transition-transform",
+        "ui-card rounded-2xl p-4",
+        onClick && "ui-card-interactive cursor-pointer",
         className,
       )}
     >
@@ -21,8 +21,11 @@ export function Card({ children, className, onClick, "data-testid": testId }: { 
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-3 mt-6 first:mt-0">
-      <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{children}</h2>
+    <div className="flex items-center justify-between gap-2 mb-3 mt-6 first:mt-0">
+      <h2 className="flex items-center gap-2.5 text-[15px] font-extrabold tracking-tight text-slate-800 dark:text-slate-100">
+        <span className="w-1 h-4 rounded-full bg-teal-600 dark:bg-teal-400" />
+        {children}
+      </h2>
       {action}
     </div>
   );
@@ -56,13 +59,13 @@ export function Button({
   "aria-label"?: string;
 }) {
   const variants: Record<ButtonVariant, string> = {
-    primary: "bg-teal-600 hover:bg-teal-700 text-white shadow-sm shadow-teal-600/20",
-    secondary: "bg-teal-50 dark:bg-teal-900/30 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/50",
-    ghost: "bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60",
-    danger: "bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-300 hover:bg-rose-100",
-    outline: "border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/50",
+    primary: "ui-btn ui-btn-primary",
+    secondary: "ui-btn ui-btn-secondary",
+    ghost: "ui-btn text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10",
+    danger: "ui-btn bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-500/25",
+    outline: "ui-btn ui-btn-outline text-slate-700 dark:text-slate-200",
   };
-  const sizes = { sm: "text-xs px-3 py-1.5 rounded-lg", md: "text-sm px-4 py-2.5 rounded-xl", lg: "text-base px-6 py-3.5 rounded-2xl" };
+  const sizes = { sm: "text-xs px-3.5 py-2 rounded-xl", md: "text-sm px-4 py-2.5 rounded-xl", lg: "text-base px-6 py-3.5 rounded-2xl" };
   return (
     <button
       type={type}
@@ -72,7 +75,7 @@ export function Button({
       title={title}
       aria-label={ariaLabel}
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed select-none",
+        "inline-flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed select-none",
         variants[variant],
         sizes[size],
         className,
@@ -90,7 +93,7 @@ export function IconButton({ children, onClick, className, title }: { children: 
       title={title}
       onClick={onClick}
       className={cn(
-        "w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700/60 transition-colors",
+        "w-9 h-9 rounded-full inline-flex items-center justify-center text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10 active:scale-95 transition-all",
         className,
       )}
     >
@@ -102,10 +105,10 @@ export function IconButton({ children, onClick, className, title }: { children: 
 export function ProgressBar({ value, color, className, height = "h-2.5" }: { value: number; color?: string; className?: string; height?: string }) {
   const v = Math.max(0, Math.min(100, value));
   return (
-    <div className={cn("w-full rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden", height, className)}>
+    <div className={cn("w-full rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden shadow-[inset_0_1px_2px_rgb(15_23_42/0.08)]", height, className)}>
       <div
-        className={cn("h-full rounded-full transition-all duration-700", !color && "bg-teal-500")}
-        style={{ width: `${v}%`, backgroundColor: color }}
+        className={cn("ui-progress-fill h-full rounded-full transition-all duration-700", !color && "bg-gradient-to-l from-teal-400 to-teal-600")}
+        style={{ width: `${v}%`, ...(color ? { backgroundColor: color } : {}) }}
       />
     </div>
   );
@@ -123,8 +126,8 @@ export function RingProgress({ value, size = 120, stroke = 10, children, color }
   const v = Math.max(0, Math.min(100, value));
   return (
     <div className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} stroke="currentColor" strokeWidth={stroke} fill="none" className="text-slate-100 dark:text-slate-700" />
+      <svg width={size} height={size} className="-rotate-90 overflow-visible" >
+        <circle cx={size / 2} cy={size / 2} r={r} stroke="currentColor" strokeWidth={stroke} fill="none" className="text-slate-100 dark:text-white/10" />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -149,9 +152,9 @@ export function Chip({ children, color, className, onClick, active, title }: { c
       onClick={onClick}
       title={title}
       className={cn(
-        "inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full font-medium whitespace-nowrap",
-        !color && "bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300",
-        onClick && "cursor-pointer",
+        "inline-flex items-center gap-1 text-[11px] px-2.5 py-1 rounded-full font-bold whitespace-nowrap ",
+        !color && "bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300",
+        onClick && "cursor-pointer hover:brightness-95 active:scale-95 transition-all",
         active && "ring-2 ring-teal-500",
         className,
       )}
@@ -167,7 +170,7 @@ export function PriorityDot({ priority }: { priority: "low" | "medium" | "high" 
   return <span className={cn("inline-block w-2 h-2 rounded-full", colors[priority])} />;
 }
 
-export function Modal({ open, onClose, title, children, footer, panelClassName }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode; panelClassName?: string }) {
+export function Modal({ open, onClose, title, children, footer, panelClassName, bodyClassName }: { open: boolean; onClose: () => void; title?: string; children: ReactNode; footer?: ReactNode; panelClassName?: string; bodyClassName?: string }) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose); closeRef.current = onClose;
   const titleId = useId();
@@ -196,19 +199,19 @@ export function Modal({ open, onClose, title, children, footer, panelClassName }
   // پورتال به body: مودال همیشه نسبت به viewport ثابت می‌ماند (نه صفحه‌ی متحرکِ مادر)
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" dir="rtl">
-      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-fade" onClick={onClose} />
-      <div ref={dialogRef} data-planner-dialog role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "گفت‌وگو"} tabIndex={-1} className={cn("relative w-full sm:max-w-md max-h-[92vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl shadow-2xl animate-slide-up", panelClassName)}>
+      <div className="absolute inset-0 bg-slate-950/55 backdrop-blur-md animate-fade" onClick={onClose} />
+      <div ref={dialogRef} data-planner-dialog role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : "گفت‌وگو"} tabIndex={-1} className={cn("ui-modal-panel relative w-full sm:max-w-md max-h-[92vh] flex flex-col bg-white dark:bg-slate-800 rounded-t-3xl sm:rounded-3xl animate-slide-up", panelClassName)}>
         <div className="sm:hidden w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-600 mx-auto mt-3" />
         {title && (
-          <div className="px-5 pt-4 pb-2 flex items-center justify-between">
-            <h3 id={titleId} className="text-lg font-bold text-slate-800 dark:text-slate-100">{title}</h3>
+          <div className="px-5 pt-5 pb-3 flex items-center justify-between gap-2">
+            <h3 id={titleId} className="text-lg font-extrabold tracking-tight text-slate-800 dark:text-slate-100">{title}</h3>
             <IconButton onClick={onClose} title="بستن">
               <CloseIcon />
             </IconButton>
           </div>
         )}
-        <div className="px-5 pb-4 overflow-y-auto flex-1">{children}</div>
-        {footer && <div className="px-5 py-4 border-t border-slate-100 dark:border-slate-700 flex gap-2 justify-end">{footer}</div>}
+        <div className={cn("px-5 pb-4 overflow-y-auto flex-1", bodyClassName)}>{children}</div>
+        {footer && <div className="px-5 py-4 border-t border-slate-100 dark:border-white/10 bg-slate-50/60 dark:bg-white/[0.02] flex gap-2 justify-end">{footer}</div>}
       </div>
     </div>,
     document.body,
@@ -241,16 +244,16 @@ export const inputClass =
 
 export function Segmented<T extends string>({ options, value, onChange, className, compact }: { options: { value: T; label: string }[]; value: T; onChange: (v: T) => void; className?: string; compact?: boolean }) {
   return (
-    <div className={cn("flex bg-slate-100 dark:bg-slate-700/60 rounded-xl p-1 gap-1", className)}>
+    <div className={cn("flex bg-slate-100 dark:bg-white/10 rounded-xl p-1 gap-1", className)}>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "flex-1 text-sm py-1.5 rounded-lg transition-all font-medium",
+            "flex-1 text-sm py-1.5 rounded-lg transition-all font-bold",
             compact && "text-[11px] sm:text-sm px-1 whitespace-nowrap",
-            value === o.value ? "bg-white dark:bg-slate-800 shadow text-teal-700 dark:text-teal-300" : "text-slate-500 dark:text-slate-300",
+            value === o.value ? "bg-white dark:bg-slate-700 shadow-sm text-teal-700 dark:text-teal-300" : "text-slate-500 dark:text-slate-300 hover:text-slate-700 dark:hover:text-white",
           )}
         >
           {o.label}
@@ -270,24 +273,25 @@ export function Toggle({ checked, onChange, disabled, label }: { checked: boolea
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-40",
-        checked ? "bg-teal-600" : "bg-slate-300 dark:bg-slate-600",
+        "relative w-11 h-6 rounded-full transition-colors shrink-0 disabled:opacity-40 ",
+        checked ? "bg-teal-600" : "bg-slate-300 dark:bg-white/20",
       )}
     >
-      <span className={cn("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all", checked ? "right-0.5" : "right-[22px]")} />
+      <span className={cn("absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-md transition-all", checked ? "right-0.5" : "right-[22px]")} />
     </button>
   );
 }
 
 export function StatTile({ icon, label, value, sub, className }: { icon: string; label: string; value: string; sub?: string; className?: string }) {
   return (
-    <Card className={cn("flex flex-col gap-1", className)}>
-      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs">
-        <span>{icon}</span>
-        <span>{label}</span>
+    <Card className={cn("flex flex-col gap-1.5 overflow-hidden", className)}>
+      <span className="absolute top-0 right-0 left-0 h-[3px] bg-gradient-to-l from-teal-400/80 via-teal-500/30 to-transparent" />
+      <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-xs font-medium">
+        <span className="ui-icon-tile w-8 h-8 text-base bg-slate-100 dark:bg-white/10">{icon}</span>
+        <span className="truncate">{label}</span>
       </div>
-      <div className="text-xl font-bold text-slate-800 dark:text-slate-100">{value}</div>
-      {sub && <div className="text-[11px] text-slate-400">{sub}</div>}
+      <div className="ui-num text-2xl font-extrabold tracking-tight text-slate-800 dark:text-slate-50">{value}</div>
+      {sub && <div className="text-[11px] text-slate-400 truncate">{sub}</div>}
     </Card>
   );
 }

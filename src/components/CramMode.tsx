@@ -92,7 +92,7 @@ export function CramWizardModal({ open, onClose }: { open: boolean; onClose: () 
         ) : (
           <div className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
             ⚔️ {toFa(workCount)} بلاک جنگی · {formatMinutes(totals.work)} کار + {formatMinutes(totals.rest)} استراحت
-            <div className="text-[11px] text-slate-400 mt-1">اول اشتباه‌ها و مرورهای سررسیده، بعد مباحث ضعیف و نخوانده — با استراحت ۱۰ دقیقه‌ای بینشان.</div>
+            <div className="text-[11px] text-slate-400 mt-1">اول اشتباه‌ها و مرورها، با استراحت ۱۰ دقیقه‌ای.</div>
           </div>
         )}
       </Card>

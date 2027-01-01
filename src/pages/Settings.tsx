@@ -80,9 +80,7 @@ function InstallCard() {
   return (
     <Card className="mb-2">
       <div className="text-sm font-bold text-slate-800 dark:text-slate-100">📲 نصب اپ روی گوشی</div>
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-        با نصب، اپ آیکون خودش را می‌گیرد، تمام‌صفحه باز می‌شود و اعلان‌ها بهتر کار می‌کنند.
-      </p>
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">با نصب، اپ آیکون خودش را می‌گیرد، تمام‌صفحه باز می‌شود و اعلان‌ها بهتر کار می‌کنند.</p>
       {installed ? (
         <div className="mt-2 text-[13px] font-bold text-emerald-600 dark:text-emerald-400">✓ نصب شده — داری از نسخه‌ی نصبی استفاده می‌کنی</div>
       ) : canPrompt ? (
@@ -857,9 +855,7 @@ export default function SettingsPage() {
               onChange={(v) => updateSettings({ autoBackup: { ...s.autoBackup, intervalDays: Number(v) } })}
               options={[{ value: "3", label: "۳ روز" }, { value: "7", label: "۷ روز" }, { value: "14", label: "۱۴ روز" }, { value: "30", label: "۳۰ روز" }]}
             />
-            <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-              ذخیرهٔ محلی، فایل بکاپ و نسخهٔ ابری جدا هستند. اپ سررسید بکاپ را یادآوری می‌کند؛ ذخیره‌شدن فایل دانلودی قابل تأیید خودکار نیست. فایل را گاهی به جای امنی (درایو/کامپیوتر) منتقل کن.
-            </p>
+            <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">ذخیرهٔ محلی، فایل بکاپ و نسخهٔ ابری جدا هستند.</p>
           </div>
         )}
       </Card>
@@ -898,18 +894,12 @@ export default function SettingsPage() {
         <Button variant="outline" onClick={() => setTrashOpen(true)}>
           🗑 سطل زباله ({toFa((state.trash ?? []).length)} مورد · ۳۰ روزه)
         </Button>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed px-1">
-          فایل ICS را در Google Calendar، Apple Calendar یا Outlook import کن تا امتحانات و جلسات مطالعه داخل تقویم خودت دیده شوند.
-          انتقال QR هم بدون سرور و مستقیم بین دو دستگاه انجام می‌شود.
-        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed px-1">فایل ICS را در تقویم خودت باز کن.</p>
         <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onImport(f); e.target.value = ""; }} />
         <Button variant="ghost" onClick={loadSampleData}>
           افزودن نمونه دروس پزشکی
         </Button>
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed px-2">
-          فقط درس‌ها و مباحث جدید اضافه می‌شوند؛ ویرایش‌ها و پیشرفت قبلی حفظ می‌شوند.
-          سرفصل‌ها پیشنهادی‌اند و می‌توانی آن‌ها را با ویرایش کتاب خودت تطبیق بدهی.
-        </p>
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed px-2">فقط درس‌ها و مباحث جدید اضافه می‌شوند؛ ویرایش‌ها و پیشرفت قبلی حفظ می‌شوند.</p>
         <Button variant="danger" onClick={() => setResetOpen(true)}>
           🗑 حذف تمام داده‌ها
         </Button>

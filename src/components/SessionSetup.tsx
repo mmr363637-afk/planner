@@ -240,9 +240,7 @@ export default function SessionSetup({
             );
           })}
         </div>
-        <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">
-          سؤال‌ها فقط از کارت‌های همین محدوده ساخته می‌شوند؛ «همهٔ کارت‌ها» فقط اگر خودت انتخابش کنی.
-        </p>
+        <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">سؤال‌ها فقط از کارت‌های همین محدوده ساخته می‌شوند؛ «همهٔ کارت‌ها» فقط اگر خودت انتخابش کنی.</p>
       </div>
       )}
 
@@ -301,9 +299,7 @@ export default function SessionSetup({
             </button>
           </div>
           {questionSource === "ai" && aiReady && (
-            <p className="text-[10px] text-indigo-500 dark:text-indigo-300 mt-1 leading-relaxed">
-              سؤال‌ها یک‌بار ساخته و ذخیره می‌شوند؛ دفعهٔ بعد بی‌نیاز از شبکه همان‌ها می‌آیند. کارت‌هایی که AI برایشان خروجیِ معتبر نسازد، آفلاین اجرا می‌شوند.
-            </p>
+            <p className="text-[10px] text-indigo-500 dark:text-indigo-300 mt-1 leading-relaxed">سؤال‌ها یک‌بار ساخته و ذخیره می‌شوند؛ دفعهٔ بعد بی‌نیاز از شبکه همان‌ها می‌آیند.</p>
           )}
         </div>
       )}
@@ -430,10 +426,7 @@ export default function SessionSetup({
         <Button variant="ghost" disabled={busy} onClick={onCancel}>انصراف</Button>
       </div>
       {mode !== "classic" && (
-        <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-          سؤال‌های آفلاین یک‌بار از محتوای کارت‌ها ساخته و ذخیره می‌شوند؛ دفعهٔ بعد بدون ساختِ دوباره می‌آیند.
-          اگر برای کارتی گزینهٔ سالم کافی نباشد، همان کارت کلاسیک اجرا می‌شود.
-        </p>
+        <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">سؤال‌های آفلاین یک‌بار از محتوای کارت‌ها ساخته و ذخیره می‌شوند؛ دفعهٔ بعد بدون ساختِ دوباره می‌آیند.</p>
       )}
     </Card>
   );

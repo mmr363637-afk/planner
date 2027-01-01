@@ -177,9 +177,7 @@ export default function Onboarding() {
 
       {done && (
         <>
-          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">
-            کتابخانه آماده است. این پیش‌نمایش از همان هدف و زمان انتخابی تو ساخته شده؛ لازم نیست دوباره فرم پر کنی.
-          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-4">کتابخانه آماده است.</p>
           {preview && <Card className="mb-4"><h4 className="font-bold text-sm">پیش‌نمایش برنامه</h4><p className="text-sm my-2">{toFa(preview.tasks.length)} کار · روزانه {formatMinutes(dailyMinutes)}</p>{preview.warnings.map(w=><p key={w} className="text-xs text-amber-700 leading-6">{w}</p>)}<details><summary className="text-sm cursor-pointer">اولین کارها و دلیل چیدمان</summary>{preview.tasks.slice(0,5).map(t=><p key={t.id} className="text-xs leading-7">{state.topics.find(x=>x.id===t.topicId)?.name} · {formatMinutes(t.plannedMinutes)}</p>)}{preview.notes.map(n=><p key={n} className="text-xs leading-6">{n}</p>)}</details></Card>}
           <div className="flex flex-col gap-2">
             {preview && <Button size="lg" onClick={() => complete("plans")}>
@@ -188,9 +186,7 @@ export default function Onboarding() {
             <Button variant="outline" onClick={quickStart}>شروع کوتاه با هدف ۲۰ دقیقه</Button>
             <Button variant="secondary" onClick={() => complete("home")}>فعلاً خودم می‌گردم</Button>
           </div>
-          <p className="text-[11px] text-slate-400 mt-4 leading-relaxed">
-            💡 نکته: داده‌ها ابتدا روی همین دستگاه ذخیره می‌شوند. از «تنظیمات» می‌توانی بکاپ بگیری.
-          </p>
+          <p className="text-[11px] text-slate-400 mt-4 leading-relaxed">💡 نکته: داده‌ها ابتدا روی همین دستگاه ذخیره می‌شوند.</p>
         </>
       )}
     </Modal>

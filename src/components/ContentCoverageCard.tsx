@@ -99,10 +99,7 @@ export default function ContentCoverageCard() {
         <h3 className="font-bold text-sm text-slate-800 dark:text-slate-100">🗺 پوششِ محتوا: مبحث‌ها در برابر کتابخانه</h3>
         <Chip>{toFa(pct)}٪ مبحث‌ها درسنامهٔ نزدیک دارند</Chip>
       </div>
-      <p className="text-[11px] leading-6 text-slate-500 dark:text-slate-400 mb-3">
-        آفلاین و بدونِ هوش مصنوعی: فقط دروس و مباحثِ خودت را با مانیفستِ کتابخانه مقایسه می‌کند.
-        «درسنامهٔ نزدیک» بر اساسِ تطبیقِ عنوان است؛ برای اطمینان، خودِ درسنامه را باز کن.
-      </p>
+      <p className="text-[11px] leading-6 text-slate-500 dark:text-slate-400 mb-3">آفلاین و بدونِ هوش مصنوعی: فقط دروس و مباحثِ خودت را با مانیفستِ کتابخانه مقایسه می‌کند.</p>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
         <Stat label="درسنامه در مخزن" value={toFa(totals.lessons)} />

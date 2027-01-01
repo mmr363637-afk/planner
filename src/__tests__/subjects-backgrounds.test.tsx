@@ -138,7 +138,7 @@ describe("page-specific static backgrounds", () => {
   });
 
   it("can be disabled, remains off after reload, and coexists with the dark/accent themes", async () => {
-    localStorage.setItem("study-planner-v1", JSON.stringify({ settings: { theme: "dark", accentColor: "#2563eb" } }));
+    localStorage.setItem("study-planner-v1", JSON.stringify({ settings: { theme: "dark", accentColor: "#2563eb", seasonalThemes: false } }));
     render(<App />);
     expect(document.documentElement.classList.contains("dark")).toBe(true);
     expect(document.documentElement.style.getPropertyValue("--acc-600")).toBe("#2563eb");

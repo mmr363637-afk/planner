@@ -76,8 +76,8 @@ export function ExamCountdownCard({ exam, onOpen, className }: { exam: Exam; onO
     <div
       onClick={onOpen}
       className={cn(
-        "rounded-2xl border p-4 shadow-sm mb-4",
-        onOpen && "cursor-pointer active:scale-[0.99] transition-transform",
+        "ui-card p-4 mb-4",
+        onOpen && "ui-card-interactive cursor-pointer",
         started || todayNoTime
           ? "border-rose-300/70 dark:border-rose-800/60 bg-gradient-to-l from-rose-100/90 via-rose-50 to-white dark:from-rose-950/50 dark:via-slate-800/80 dark:to-slate-800/80"
           : "border-rose-200/70 dark:border-rose-800/40 bg-gradient-to-l from-rose-50/90 via-white to-white dark:from-rose-950/30 dark:via-slate-800/80 dark:to-slate-800/80",
@@ -124,7 +124,7 @@ export function ExamCountdownCard({ exam, onOpen, className }: { exam: Exam; onO
 
       {!precise && !todayNoTime && (
         <div className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-          ساعت امتحان ثبت نشده، پس شمارش تا ابتدای همان روز است. برای تایمر دقیق‌تر ساعت را ثبت کن.
+          ساعت امتحان ثبت نشده؛ شمارش تا ابتدای همان روز است.
         </div>
       )}
     </div>
@@ -371,9 +371,7 @@ export function KindPicker({ value, onChange }: { value: StudyKind[]; onChange: 
         })}
       </div>
       {multi && (
-        <p className="text-[10px] text-slate-400 mt-1.5">
-          چند مورد انتخاب شده؛ زمان بین تسک‌های همین نوع‌ها تقسیم می‌شود و مرورهای مبحث دست‌نخورده می‌مانند.
-        </p>
+        <p className="text-[10px] text-slate-400 mt-1.5">چند مورد انتخاب شده؛ زمان بین تسک‌های همین نوع‌ها تقسیم می‌شود و مرورهای مبحث دست‌نخورده می‌مانند.</p>
       )}
       {value.includes("mixed") && (
         <p className="text-[10px] text-slate-400 mt-1.5">

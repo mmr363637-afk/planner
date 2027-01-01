@@ -23,7 +23,7 @@ export default function NightPlanCard() {
       </div>
       {empty ? (
         <p className="text-xs leading-6 text-slate-500 dark:text-slate-400">
-          فردا خلوته 🎉 — بهترین فرصت برای مرور عقب‌افتاده‌ها یا یک استراحت حسابی.
+          فردا خلوته 🎉
         </p>
       ) : (
         <div className="flex flex-col gap-1.5 text-xs text-slate-600 dark:text-slate-300">

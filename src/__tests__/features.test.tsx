@@ -48,6 +48,8 @@ describe("Features: quotes, achievements, accent color", () => {
 
   it("lets the user change the app accent color from settings", async () => {
     localStorage.clear();
+    // تمِ فصلی/مناسبتی روی رنگِ انتخابیِ کاربر اثر نگذارد (وگرنه نتیجه به تقویم روز بستگی دارد)
+    localStorage.setItem("study-planner-v1", JSON.stringify({ settings: { seasonalThemes: false } }));
     render(<App />);
 
     fireEvent.click(screen.getByTitle("تنظیمات"));

@@ -319,7 +319,7 @@ export default function ReviewsPage() {
                 <input type="checkbox" className="mt-2" checked={includeReviewTasks} disabled={clearingReviews} onChange={e => setIncludeReviewTasks(e.target.checked)} />
                 کارهای «مرور» انجام‌نشده در برنامهٔ مطالعه هم پاک شوند ({toFa(cleanupAvailable.tasks.length)} کار)
               </label>
-              <p>مرورهای انجام‌شده، سابقهٔ مطالعه، فلش‌کارت‌ها و اشتباهات حذف نمی‌شوند. این کار فقط برنامهٔ مرور فعلی را پاک می‌کند؛ مطالعه‌های بعدی می‌توانند دوباره مرور بسازند.</p>
+              <p>مرورهای انجام‌شده، سابقهٔ مطالعه، فلش‌کارت‌ها و اشتباهات حذف نمی‌شوند.</p>
               <p className="text-slate-500">قبل از حذف، نسخهٔ ایمنی ذخیره می‌شود. برای بازیابی به تنظیمات ← وضعیت ذخیره و تاریخچه برو؛ بازیابی تاریخچه، کل وضعیت آن نسخه را برمی‌گرداند.</p>
               {state.activeSession && <p role="alert" className="text-amber-700 dark:text-amber-300">ابتدا جلسهٔ فعال را پایان بده.</p>}
             </div>
@@ -455,9 +455,7 @@ export default function ReviewsPage() {
                   </button>
                 ))}
               </div>
-              <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">
-                پیشنهاد بر اساس سابقهٔ مطالعه، مرورهای سررسیدشده و نتیجهٔ تست‌هاست؛ تصمیم نهایی با توست.
-              </p>
+              <p className="text-[10px] text-slate-400 mt-2 leading-relaxed">پیشنهاد بر اساس سابقهٔ مطالعه، مرورهای سررسیدشده و نتیجهٔ تست‌هاست؛ تصمیم نهایی با توست.</p>
             </>
           );
         })()}

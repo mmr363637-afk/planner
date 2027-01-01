@@ -437,9 +437,7 @@ function ContentHubInner({ open, onClose, initialTab = "sketches" }: { open: boo
                   بستن
                 </Button>
               </div>
-              <p className="text-[9.5px] text-slate-400 leading-relaxed">
-                یک آدرس برای هر سه بخشِ مخزن (درسنامه‌ها، اسکچ‌نوت‌ها، آزمایشگاه) — فایلِ هر بخش فقط هنگامِ بازکردنِ همان بخش گرفته می‌شود.
-              </p>
+              <p className="text-[9.5px] text-slate-400 leading-relaxed">یک آدرس برای هر سه بخشِ مخزن (درسنامه‌ها، اسکچ‌نوت‌ها، آزمایشگاه).</p>
             </div>
           )}
 
@@ -497,9 +495,7 @@ function ContentHubInner({ open, onClose, initialTab = "sketches" }: { open: boo
           />
         )}
 
-        <p className="text-[9.5px] text-slate-400 leading-relaxed px-1">
-          محتوا از مخزنِ محتوای مدیکال (GitHub Pages) گرفته می‌شود و چیزی از آن در اپ ذخیره نمی‌شود؛ فقط زمانِ مطالعه در همین دستگاه می‌ماند.
-        </p>
+        <p className="text-[9.5px] text-slate-400 leading-relaxed px-1">محتوا از مخزنِ محتوای مدیکال (GitHub Pages) گرفته می‌شود و چیزی از آن در اپ ذخیره نمی‌شود.</p>
       </div>
     </Modal>
   );

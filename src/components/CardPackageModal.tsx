@@ -162,9 +162,7 @@ export default function CardPackageModal({ open, onClose }: { open: boolean; onC
 
       {tab === "export" ? (
         <>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2">
-            مبحث‌ها را انتخاب کن؛ فایل JSON شامل متن کارت‌ها، درس/مبحث، یادداشت‌ها و هایلایت‌هاست و در ورود دوباره به همان مبحث وصل می‌شود.
-          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2">مبحث‌ها را انتخاب کن؛ فایل JSON شامل متن کارت‌ها، درس/مبحث.</p>
           {groups.length === 0 ? (
             <div className="text-xs text-slate-400 text-center py-4">هنوز کارتی برای خروجی نداری.</div>
           ) : (
@@ -230,9 +228,7 @@ export default function CardPackageModal({ open, onClose }: { open: boolean; onC
         </>
       ) : (
         <>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2">
-            فایل بسته (JSON) یا متن آن را اینجا بگذار. کارت‌های تکراریِ همان مبحث اضافه نمی‌شوند؛ مبحثِ ناموجود ساخته می‌شود.
-          </p>
+          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mb-2">فایل بسته (JSON) یا متن آن را اینجا بگذار.</p>
           <input
             ref={fileRef}
             type="file"

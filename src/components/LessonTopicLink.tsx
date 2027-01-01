@@ -99,9 +99,7 @@ export default function LessonTopicLinkPanel({ trackId, title, appSubjectKeys, c
       </div>
 
       {!compact && !open && (
-        <p className="mt-0.5 text-[9px] text-slate-400 leading-relaxed">
-          دقیقه‌های این محتوا به تسک‌های همین مبحث در برنامه واریز می‌شوند؛ اتصال یک‌بار ذخیره می‌شود.
-        </p>
+        <p className="mt-0.5 text-[9px] text-slate-400 leading-relaxed">دقیقه‌های این محتوا به تسک‌های همین مبحث در برنامه واریز می‌شوند؛ اتصال یک‌بار ذخیره می‌شود.</p>
       )}
 
       {open && (

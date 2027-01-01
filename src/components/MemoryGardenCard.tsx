@@ -36,9 +36,7 @@ export default function MemoryGardenCard() {
           <b className="text-lg text-teal-600 dark:text-teal-400">{toFa(overallPct)}٪</b>
         </div>
         <ProgressBar value={overallPct} />
-        <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
-          هر مبحث یک باغچه است؛ رنگش می‌گوید چقدر در خاطر می‌ماند. زیر ۷۵٪ یعنی «تشنه» — مرورش نزدیک است.
-        </p>
+        <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">هر مبحث یک باغچه است؛ رنگش می‌گوید چقدر در خاطر می‌ماند.</p>
 
         {garden.thirsty.length > 0 && (
           <div className="mt-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-100 dark:border-rose-900/40 p-2.5">
